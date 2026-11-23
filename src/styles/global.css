@@ -1,0 +1,8 @@
+@import 'tailwindcss';
+@import './tokens.css';
+@import './base.css';
+@import './components.css';
+@import './tailwind-theme.css';
+
+/* 让 Tailwind 的 dark: 变体跟随应用的 data-theme，而不是系统偏好 */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
