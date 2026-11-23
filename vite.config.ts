@@ -4,9 +4,11 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
+import eslintConsole from './vite-plugins/eslintConsole'
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), eslintConsole()],
   resolve: {
     alias: {
       // 使用 @ 指向 src，配置见 tsconfig.app.json 的 paths

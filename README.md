@@ -75,6 +75,8 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 │  └─ vite-env.d.ts
 ├─ index.html               # 含首屏主题防闪脚本
 ├─ eslint.config.js         # ESLint 9 Flat Config
+├─ vite-plugins/
+│  └─ eslintConsole.ts      # 开发时 ESLint 结果输出到终端 + 浏览器控制台
 ├─ vite.config.ts           # Vite 配置（@ → src 别名）
 └─ tsconfig*.json           # TypeScript 项目引用配置
 ```
@@ -290,6 +292,19 @@ ESLint 9 Flat Config，集成 `typescript-eslint`、`eslint-plugin-react-hooks` 
 ```bash
 npm run lint
 ```
+
+### 开发时实时检查（终端 + 浏览器控制台）
+
+[`vite-plugins/eslintConsole.ts`](vite-plugins/eslintConsole.ts) 是一个轻量的 Vite 插件，`npm run dev` 时：
+
+- 启动后检查 `src/**/*.{ts,tsx}`；
+- 新增 / 修改 / 删除文件时增量检查，修改 `eslint.config.js` 后重新全量检查；
+- 结果同时输出到：
+  - **终端**：ESLint `stylish` 格式，有错误时红色输出；
+  - **浏览器控制台**（F12）：逐条 `console.error` / `console.warn`，并汇总条数；
+- 问题全部修复后，浏览器控制台会提示“`[eslint] 未发现问题`”。
+
+该插件只在 `vite dev` 生效，不影响 `npm run build` 和单元测试（Vitest 环境下自动跳过）；它只负责提示，不会中断开发服务器。提交时的强制校验仍由 husky + lint-staged 负责。
 
 ## Git 提交校验
 
