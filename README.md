@@ -30,6 +30,9 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 | `npm run build` | 类型检查 + 生产构建，输出到 `dist/` |
 | `npm run preview` | 本地预览生产构建产物 |
 | `npm run lint` | ESLint 检查全部源码 |
+| `npm test` | 运行单元测试（Vitest，单次） |
+| `npm run test:watch` | 监听模式运行测试 |
+| `npm run test:coverage` | 运行测试并输出覆盖率报告 |
 
 ## 目录结构
 
@@ -38,7 +41,6 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 ├─ src/
 │  ├─ components/
 │  │  ├─ KeepAliveOutlet.tsx # 路由级 KeepAlive（基于 React Activity）
-│  │  ├─ KeepAliveScrollRestoration.tsx # 路由滚动位置记忆
 │  │  ├─ NotFoundPage.tsx   # 404
 │  │  └─ RouteFallback.tsx  # 懒加载路由的加载占位
 │  ├─ layouts/
@@ -52,6 +54,7 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 │  │  └─ new/list/[id].page.tsx      # /new/list/:id
 │  ├─ router/
 │  │  ├─ autoRoutes.ts      # 扫描 pages 自动生成路由
+│  │  ├─ routePath.ts       # 路径生成规则（纯函数，已单测）
 │  │  └─ index.tsx          # 路由表（布局 + 404）
 │  ├─ store/
 │  │  ├─ index.ts           # configureStore 与 RootState / AppDispatch 类型
@@ -66,6 +69,8 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 │  │  └─ global.css         # 汇总入口，main.tsx 中引入
 │  ├─ theme/
 │  │  └─ theme.ts           # 深浅色主题切换（localStorage 持久化）
+│  ├─ test/
+│  │  └─ setup.ts           # 测试环境初始化（jest-dom、matchMedia 桩）
 │  ├─ main.tsx              # 应用入口
 │  └─ vite-env.d.ts
 ├─ index.html               # 含首屏主题防闪脚本
@@ -144,24 +149,6 @@ import KeepAliveOutlet from '@/components/KeepAliveOutlet'
 - 默认最多缓存 10 个页面，按首次访问顺序淘汰最早的；
 - 隐藏期间 DOM 保留、副作用（`useEffect` 等）暂停，重新显示时副作用重新执行；
 - 已验证：在首页修改状态后切换到其他路由再返回，状态保持不变。
-
-### 滚动位置恢复
-
-[src/components/KeepAliveScrollRestoration.tsx](src/components/KeepAliveScrollRestoration.tsx) 会为每个 `pathname` 记录 `window` 滚动位置：
-
-- 切换路由时在浏览器绘制前（`useLayoutEffect`）恢复到该路由上次的滚动位置；
-- 首次访问的路由从顶部开始；
-- 设置 `history.scrollRestoration = 'manual'`，避免与浏览器自带的滚动恢复冲突；
-- 已在 [RootLayout](src/layouts/RootLayout.tsx) 中挂载，无需额外配置。
-
-```tsx
-<main className="site-main">
-  <KeepAliveScrollRestoration />
-  <KeepAliveOutlet />
-</main>
-```
-
-> 该实现作用于 `window` 滚动。如果以后改成页面内部容器滚动（如 `overflow: auto` 的布局），需要把组件里的 `window.scrollY` / `window.scrollTo` 换成对应容器的滚动位置。
 
 > 如果某个页面希望每次进入都重新挂载（例如登录页），可以在 `KeepAliveOutlet` 中为这类路径跳过缓存或使用独立 key。
 
@@ -303,6 +290,54 @@ ESLint 9 Flat Config，集成 `typescript-eslint`、`eslint-plugin-react-hooks` 
 ```bash
 npm run lint
 ```
+
+## Git 提交校验
+
+使用 **husky + lint-staged**，提交前自动检查暂存区的改动，lint 不通过会直接中止提交。
+
+| 文件 | 作用 |
+| --- | --- |
+| [.husky/pre-commit](.husky/pre-commit) | 提交钩子：Node 版本检查 + `npx lint-staged` |
+| [package.json](package.json) | `lint-staged` 规则：`*.{ts,tsx}` 执行 `eslint --max-warnings=0`；`prepare: husky` 在安装依赖时初始化钩子 |
+
+行为说明：
+
+- 只检查本次提交涉及的文件，速度快，不会因历史代码报错而无法提交；
+- `--max-warnings=0` 表示 warning 也会阻止提交；
+- 当前 Node < 20 时直接提示 `nvm use 24.12.0`，避免 ESLint 以难懂的方式失败；
+- `.husky/_` 为 husky 自动生成的运行时文件，已加入 `.gitignore`。
+
+确实需要跳过时（不推荐）：
+
+```bash
+git commit --no-verify -m "..."
+```
+
+## 单元测试
+
+使用 **Vitest + React Testing Library + jsdom**：
+
+- 配置位于 [vite.config.ts](vite.config.ts) 的 `test` 字段（复用 Vite 的别名与插件）；
+- 初始化文件 [src/test/setup.ts](src/test/setup.ts)：自动清理 DOM、注册 `jest-dom` 断言、提供 `matchMedia` 桩；
+- 测试文件与源码同目录，命名为 `*.test.ts` / `*.test.tsx`，由 `tsc -b` 一并做类型检查。
+
+```bash
+npm test              # 单次运行
+npm run test:watch    # 监听模式
+npm run test:coverage # 覆盖率报告（输出到 coverage/）
+```
+
+当前覆盖：
+
+| 测试文件 | 覆盖内容 |
+| --- | --- |
+| [routePath.test.ts](src/router/routePath.test.ts) | 约定式路由的路径生成（`index`、`[id]`、点分文件名等） |
+| [autoRoutes.test.ts](src/router/autoRoutes.test.ts) | `import.meta.glob` 扫描结果与静态/动态路由排序 |
+| [userSlice.test.ts](src/store/slices/userSlice.test.ts) | 用户信息初始值、`setUser` / `updateUser` / `clearUser` |
+| [KeepAliveOutlet.test.tsx](src/components/KeepAliveOutlet.test.tsx) | 路由切换后页面组件状态保留 |
+| [theme.test.ts](src/theme/theme.test.ts) | 主题应用、localStorage 持久化、切换、跟随系统偏好 |
+
+写测试时显式从 `vitest` 导入 `describe / it / expect / vi`，组件测试使用 `@testing-library/react` 与 `@testing-library/user-event`。
 
 
 

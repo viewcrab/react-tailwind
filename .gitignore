@@ -10,7 +10,11 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+coverage
 *.local
+
+# husky 生成的运行时文件
+.husky/_
 
 # Editor directories and files
 .vscode/*

@@ -1,6 +1,8 @@
 import type { ComponentType } from 'react'
 import type { RouteObject } from 'react-router-dom'
 
+import { isDynamicSegment, toPathSegments } from './routePath'
+
 /**
  * 约定式自动路由
  *
@@ -13,11 +15,7 @@ import type { RouteObject } from 'react-router-dom'
  *   pages/new.list.[id].page.tsx            -> /new/list/:id
  *   pages/index.[id].page.tsx               -> /:id
  *
- * 规则：
- *   1. 文件名去掉 `.page.tsx` 后按 `.` 拆分为路径片段；
- *   2. 文件夹名、文件名中形如 `[id]` 的片段转为动态参数 `:id`（兼容 `[:id]` 写法）；
- *   3. 片段名 `index` 会被忽略，常用于表示“当前文件夹的首页”；
- *   4. 文件夹路径在前，文件名片段在后。
+ * 路径生成规则见 ./routePath.ts。
  */
 
 interface PageModule {
@@ -25,38 +23,6 @@ interface PageModule {
 }
 
 const pages = import.meta.glob<PageModule>('/src/pages/**/*.page.tsx')
-
-const DYNAMIC_SEGMENT = /^\[(.+)\]$/
-
-/** [id] -> :id；[:id] 也会被规范化为 :id */
-function toRouteSegment(segment: string): string {
-  const match = segment.match(DYNAMIC_SEGMENT)
-  if (!match) {
-    return segment
-  }
-  return `:${match[1].replace(/^:/, '')}`
-}
-
-/** /src/pages/company/[id]/index.page.tsx -> ['company', ':id'] */
-function toPathSegments(filePath: string): string[] {
-  const relativePath = filePath.replace(/^\/src\/pages\//, '')
-  const parts = relativePath.split('/')
-  const fileName = parts.pop() ?? ''
-
-  const folderSegments = parts.map(toRouteSegment)
-
-  const fileSegments = fileName
-    .replace(/\.page\.tsx$/, '')
-    .split('.')
-    .filter((token) => token !== '' && token !== 'index')
-    .map(toRouteSegment)
-
-  return [...folderSegments, ...fileSegments]
-}
-
-function isDynamicSegment(segment: string): boolean {
-  return segment.startsWith(':')
-}
 
 const entries = Object.entries(pages).map(([filePath, loader]) => ({
   segments: toPathSegments(filePath),
