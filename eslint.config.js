@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import { defineConfig } from 'eslint/config';
-import checkFile from 'eslint-plugin-check-file';
+import localFilenameCheck from './eslint-plugins/local-filename-check.js';
 export default defineConfig([
   { ignores: ['dist', 'coverage', 'node_modules'] },
 
@@ -21,8 +21,9 @@ export default defineConfig([
         ...globals.node
       },
       parserOptions: {
-        // 如果需要类型检查规则，可以在这里配置
-        project: './tsconfig.json',
+        // 根 tsconfig.json 使用 project references，不支持 project: './tsconfig.json'
+        // projectService 会自动为每个文件匹配 tsconfig.app.json / tsconfig.node.json
+        projectService: true,
         tsconfigRootDir: import.meta.dirname,
       }
     },
@@ -33,20 +34,17 @@ export default defineConfig([
   },
   // 3. 你的自定义插件配置（直接作为一个对象项放入数组）
   {
-    // 精准匹配所有的 .page.tsx 文件
     files: ['**/*.page.tsx'],
     plugins: {
-      'check-file': checkFile,
+      'local-check': localFilenameCheck, // 注册插件命名空间
     },
     rules: {
-      'check-file/filename-naming-convention': [
+      // 使用插件中的 check-filename 规则
+      'local-check/check-filename': [
         'error',
         {
-          // 正则解释：
-          // ^[a-z0-9]  : 必须以 小写字母 或 数字 开头
-          // [a-z0-9-]* : 中间可以包含 小写字母、数字 或 短横线
-          // [a-z0-9]$  : 必须以 小写字母 或 数字 结尾（防止以短横线结尾）
-          '**/*.page.tsx': '^[a-z0-9][a-z0-9.\\[\\]-]*[a-z0-9]$'
+          // 你的自定义正则：只能以 [ 或 a-z 开头，包含小写字母、数字、. - []
+          pattern: '^[a-z\\[][a-z0-9.\\-\\[\\]]*\\.page\\.tsx$'
         }
       ]
     }
