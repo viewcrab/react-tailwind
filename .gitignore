@@ -16,6 +16,11 @@ coverage
 # husky 生成的运行时文件
 .husky/_
 
+# Playwright
+test-results
+playwright-report
+blob-report
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

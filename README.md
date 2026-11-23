@@ -33,6 +33,8 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 | `npm test` | 运行单元测试（Vitest，单次） |
 | `npm run test:watch` | 监听模式运行测试 |
 | `npm run test:coverage` | 运行测试并输出覆盖率报告 |
+| `npm run test:e2e` | 运行 Playwright E2E 测试（自动启动 dev server） |
+| `npm run test:e2e:ui` | 以 Playwright UI 模式运行 E2E 测试 |
 
 ## 目录结构
 
@@ -73,8 +75,10 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 │  │  └─ setup.ts           # 测试环境初始化（jest-dom、matchMedia 桩）
 │  ├─ main.tsx              # 应用入口
 │  └─ vite-env.d.ts
+├─ e2e/                     # Playwright E2E 用例
 ├─ index.html               # 含首屏主题防闪脚本
 ├─ eslint.config.js         # ESLint 9 Flat Config
+├─ playwright.config.ts     # E2E 配置（复用本机 Chrome）
 ├─ vite-plugins/
 │  └─ eslintConsole.ts      # 开发时 ESLint 结果输出到终端 + 浏览器控制台
 ├─ vite.config.ts           # Vite 配置（@ → src 别名）
@@ -353,6 +357,29 @@ npm run test:coverage # 覆盖率报告（输出到 coverage/）
 | [theme.test.ts](src/theme/theme.test.ts) | 主题应用、localStorage 持久化、切换、跟随系统偏好 |
 
 写测试时显式从 `vitest` 导入 `describe / it / expect / vi`，组件测试使用 `@testing-library/react` 与 `@testing-library/user-event`。
+
+## E2E 测试
+
+使用 **Playwright**，配置见 [playwright.config.ts](playwright.config.ts)：
+
+- 直接使用本机安装的 Chrome（`channel: 'chrome'`），无需执行 `playwright install` 下载浏览器；
+- 运行前自动在 `5175` 端口启动 dev server，结束后自动关闭；
+- 默认并行执行，CI 下开启重试；失败时保留截图与 trace。
+
+```bash
+npm run test:e2e      # 命令行运行
+npm run test:e2e:ui   # 打开 Playwright UI 调试
+```
+
+当前覆盖：
+
+| 测试文件 | 覆盖内容 |
+| --- | --- |
+| [e2e/navigation.spec.ts](e2e/navigation.spec.ts) | 首页 / 关于页 / 公司页导航、动态路由 `/company/42` 与 `/new/list/9`、404 页面 |
+| [e2e/theme.spec.ts](e2e/theme.spec.ts) | 深浅色主题切换，以及刷新后从 localStorage 恢复 |
+| [e2e/keep-alive.spec.ts](e2e/keep-alive.spec.ts) | 切换路由后首页组件状态保持（KeepAlive） |
+
+> E2E 依赖 Node 20+，运行前先 `nvm use 24.12.0`。若机器没有安装 Chrome，可执行 `npx playwright install chromium` 并去掉配置中的 `channel`。
 
 
 

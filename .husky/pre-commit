@@ -1,0 +1,9 @@
+# 提交前只检查暂存区的 TS/TSX 文件，lint 不通过则阻止提交。
+# 手动绕过：git commit --no-verify（不推荐）。
+
+set -e
+
+# ESLint 9 / Vite 7 需要 Node 20+，提前给出明确提示
+node -e "const major = Number(process.versions.node.split('.')[0]); if (major < 20) { console.error('[pre-commit] 当前 Node ' + process.versions.node + '，请先执行 nvm use 24.12.0 再提交'); process.exit(1) }"
+
+npx lint-staged
