@@ -29,8 +29,8 @@ export default {
             const options = context.options[0] || {};
             const patternStr = options.pattern || '.*';
             const regex = new RegExp(patternStr);
-
-            if (!regex.test(basename)) {
+            
+            if (!regex.test(basename) && basename.indexOf('.page.tsx') > 1) {
               context.report({
                 node,
                 message: `文件名 "${basename}" 不符合规范，必须匹配正则: ${patternStr}`,

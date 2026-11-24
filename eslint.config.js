@@ -53,7 +53,7 @@ export default defineConfig([
         'error',
         {
           // 你的自定义正则：只能以 [ 或 a-z 开头，包含小写字母、数字、. - []
-          pattern: '^[a-z\\[][a-z0-9.\\-\\[\\]]*\\.page\\.tsx$'
+          pattern: '^[a-z\\[_][a-z0-9.\\-\\[\\]_]*\\.page\\.tsx$'
         }
       ]
     }

@@ -6,13 +6,25 @@
  *   src/pages/company/[id]/index.page.tsx    -> /company/:id
  *   src/pages/new.list.[id].page.tsx         -> /new/list/:id
  *   src/pages/index.[id].page.tsx            -> /:id
+ *   src/pages/_.page.tsx                     -> /*（通配符）
+ *   src/pages/company/_.page.tsx             -> /company/*（通配符）
  */
 
 const PAGES_PREFIX = /^\/?src\/pages\//
 const DYNAMIC_SEGMENT = /^\[(.+)\]$/
+const WILDCARD_SEGMENT = '_'
+const WILDCARD = '*'
 
-/** [id] -> :id；[:id] 也会被规范化为 :id */
+/**
+ * 片段转换：
+ *   [id] -> :id（[:id] 也会被规范化为 :id）
+ *   _    -> *（通配符，匹配剩余路径）
+ */
 export function toRouteSegment(segment: string): string {
+  if (segment === WILDCARD_SEGMENT) {
+    return WILDCARD
+  }
+
   const match = segment.match(DYNAMIC_SEGMENT)
   if (!match) {
     return segment
@@ -42,4 +54,8 @@ export function toPathSegments(filePath: string): string[] {
 
 export function isDynamicSegment(segment: string): boolean {
   return segment.startsWith(':')
+}
+
+export function isWildcardSegment(segment: string): boolean {
+  return segment === WILDCARD
 }

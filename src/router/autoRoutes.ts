@@ -1,7 +1,11 @@
 import type { ComponentType } from 'react'
 import type { RouteObject } from 'react-router-dom'
 
-import { isDynamicSegment, toPathSegments } from '../../shared/routePath'
+import {
+  isDynamicSegment,
+  isWildcardSegment,
+  toPathSegments,
+} from './routePath'
 
 /**
  * 约定式自动路由
@@ -14,8 +18,10 @@ import { isDynamicSegment, toPathSegments } from '../../shared/routePath'
  *   pages/company/[id]/index.page.tsx       -> /company/:id
  *   pages/new.list.[id].page.tsx            -> /new/list/:id
  *   pages/index.[id].page.tsx               -> /:id
+ *   pages/_.page.tsx                        -> *
+ *   pages/company/_.page.tsx                -> company/*
  *
- * 路径生成规则见 ../../shared/routePath.ts。
+ * 路径生成规则见 ./routePath.ts（实现在 shared/routePath.ts）。
  */
 
 interface PageModule {
@@ -38,6 +44,13 @@ entries.sort((a, b) => {
   const bDynamic = b.segments.some(isDynamicSegment)
   if (aDynamic !== bDynamic) {
     return aDynamic ? 1 : -1
+  }
+
+  // 通配符路由排在最后，避免抢在具体路由之前
+  const aWildcard = a.segments.some(isWildcardSegment)
+  const bWildcard = b.segments.some(isWildcardSegment)
+  if (aWildcard !== bWildcard) {
+    return aWildcard ? 1 : -1
   }
 
   return a.segments.join('/').localeCompare(b.segments.join('/'))

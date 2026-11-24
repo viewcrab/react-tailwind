@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router-dom'
 
 import {
   isDynamicSegment,
+  isWildcardSegment,
   toPathSegments,
 } from '@root/shared/routePath';
 
@@ -35,6 +36,13 @@ entries.sort((a, b) => {
   const bDynamic = b.segments.some(isDynamicSegment)
   if (aDynamic !== bDynamic) {
     return aDynamic ? 1 : -1
+  }
+
+  // 通配符路由排在最后
+  const aWildcard = a.segments.some(isWildcardSegment)
+  const bWildcard = b.segments.some(isWildcardSegment)
+  if (aWildcard !== bWildcard) {
+    return aWildcard ? 1 : -1
   }
 
   return a.segments.join('/').localeCompare(b.segments.join('/'))

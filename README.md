@@ -51,14 +51,13 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 │  │  └─ RouteFallback.tsx  # 懒加载路由的加载占位
 │  ├─ layouts/
 │  │  └─ RootLayout.tsx     # 全局布局：顶部导航 + 主题切换 + Footer
-│  ├─ features/
-│  │  └─ remote/RemotePage.tsx # /remote/* 宿主容器（挂载远程路由）
 │  ├─ pages/                # 约定式路由目录，自动注册
 │  │  ├─ index.page.tsx     # /
 │  │  ├─ about/index.page.tsx        # /about
 │  │  ├─ company/
 │  │  │  ├─ index.page.tsx           # /company
 │  │  │  └─ [id]/index.page.tsx      # /company/:id
+│  │  ├─ remote/_.page.tsx           # /remote/* 宿主容器（挂载远程路由）
 │  │  └─ new/list/[id].page.tsx      # /new/list/:id
 │  ├─ router/
 │  │  ├─ autoRoutes.ts      # 扫描 pages 自动生成路由（复用 shared/routePath）
@@ -110,9 +109,11 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 
 [`src/router/autoRoutes.ts`](src/router/autoRoutes.ts) 使用 `import.meta.glob` 扫描 `src/pages` 下所有 `*.page.tsx` 自动生成路由，新增页面只需新建文件，无需手动注册。
 
-[`src/router/index.tsx`](src/router/index.tsx) 只负责挂载全局布局和 404：
+[`src/router/index.tsx`](src/router/index.tsx) 只负责挂载全局布局和 404（若页面中存在 `_.page.tsx`，会使用页面自己的通配路由代替内置 404）：
 
 ```tsx
+const hasRootWildcard = autoRoutes.some((route) => route.path === '*')
+
 export const router = createBrowserRouter([
   {
     path: '/',
@@ -120,13 +121,7 @@ export const router = createBrowserRouter([
     HydrateFallback: RouteFallback,
     children: [
       ...autoRoutes,
-      {
-        path: '*',
-        lazy: () =>
-          import('@/components/NotFoundPage').then((m) => ({
-            Component: m.default,
-          })),
-      },
+      ...(hasRootWildcard ? [] : [/* 内置 404 路由 */]),
     ],
   },
 ])
@@ -142,6 +137,13 @@ export const router = createBrowserRouter([
 | `company/[id]/index.page.tsx` | `/company/:id` |
 | `new.list.[id].page.tsx` | `/new/list/:id` |
 | `index.[id].page.tsx` | `/:id` |
+| `_.page.tsx` | `/*`（通配符，匹配剩余任意路径） |
+| `company/_.page.tsx` | `/company/*` |
+| `new.list._.page.tsx` | `/new/list/*` |
+
+- 片段 `_` 会转换为通配符 `*`，可用于实现模块级兜底页（例如 `src/pages/remote/_.page.tsx` → `/remote/*`）；
+- 通配符路由会排在静态路由和动态路由之后；
+- 存在根级 `_.page.tsx` 时，内置的 404 路由不再注册，由该页面负责兜底。
 
 - 文件名去掉 `.page.tsx` 后按 `.` 拆分为路径片段，文件夹路径在前、文件名片段在后；
 - 文件夹名 / 文件名片段中形如 `[id]` 的会转为动态参数 `:id`（兼容 `[:id]` 写法），组件里用 `useParams()` 获取；
@@ -230,13 +232,13 @@ return <RemoteBaseProvider basePath={basePath}>{element}</RemoteBaseProvider>
 ```
 
 ```tsx
-// src/features/remote/RemotePage.tsx
+// src/pages/remote/_.page.tsx，借助 `_` 通配规则自动生成 /remote/*
 const RemoteRoutes = lazy(() => import('remoteApp/RemoteRoutes'))
 
 <RemoteRoutes basePath="/remote" />
 ```
 
-- 宿主路由在 [src/router/index.tsx](src/router/index.tsx) 中注册为 `remote/*`；
+- 宿主容器是 [src/pages/remote/_.page.tsx](src/pages/remote/_.page.tsx)，`_` 片段生成 `remote/*` 路由，无需在路由表中手写；
 - 远程页面里的 `RemoteLink` 会根据 `basePath` 自动生成 `/remote/about`、`/remote/list/1` 等地址，独立运行时（如 5001）则生成 `/about`、`/list/1`；
 - `react-router-dom` 在两端都配置为 shared singleton，保证宿主与远程使用同一个 Router 上下文；
 - 远程页面的自动路由使用 `React.lazy` 包装（`useRoutes` 不处理 `RouteObject.lazy`），独立运行和嵌入宿主都支持按需加载；

@@ -9,7 +9,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // 同时跑两个 Vite dev server + Chrome，并发过高在部分机器上会导致 worker 崩溃
+  workers: process.env.CI ? 1 : 2,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL: BASE_URL,

@@ -4,9 +4,12 @@ import RemoteNotFound from './components/RemoteNotFound'
 import { RemoteBaseProvider } from './remote-base'
 import { autoRoutes } from './router/autoRoutes'
 
+/** 存在 _.page.tsx 时使用页面自己的通配路由 */
+const hasRootWildcard = autoRoutes.some((route) => route.path === '*')
+
 const routes: RouteObject[] = [
   ...autoRoutes,
-  { path: '*', element: <RemoteNotFound /> },
+  ...(hasRootWildcard ? [] : [{ path: '*', element: <RemoteNotFound /> }]),
 ]
 
 interface RemoteRoutesProps {

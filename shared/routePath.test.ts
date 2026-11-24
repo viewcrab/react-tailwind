@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { isDynamicSegment, toPathSegments, toRouteSegment } from './routePath'
+import {
+  isDynamicSegment,
+  isWildcardSegment,
+  toPathSegments,
+  toRouteSegment,
+} from './routePath'
 
 describe('toRouteSegment', () => {
   it('普通片段保持不变', () => {
@@ -14,6 +19,10 @@ describe('toRouteSegment', () => {
 
   it('兼容 [:id] 写法', () => {
     expect(toRouteSegment('[:id]')).toBe(':id')
+  })
+
+  it('把 _ 转为通配符 *', () => {
+    expect(toRouteSegment('_')).toBe('*')
   })
 })
 
@@ -63,11 +72,38 @@ describe('toPathSegments', () => {
       'detail',
     ])
   })
+
+  it('_.page.tsx 生成根级通配符', () => {
+    expect(toPathSegments('/src/pages/_.page.tsx')).toEqual(['*'])
+  })
+
+  it('文件夹下的 _.page.tsx 生成该文件夹的通配符', () => {
+    expect(toPathSegments('/src/pages/company/_.page.tsx')).toEqual([
+      'company',
+      '*',
+    ])
+  })
+
+  it('点分文件名中的 _ 也会变成通配符：new.list._.page.tsx', () => {
+    expect(toPathSegments('/src/pages/new.list._.page.tsx')).toEqual([
+      'new',
+      'list',
+      '*',
+    ])
+  })
 })
 
 describe('isDynamicSegment', () => {
   it('识别动态参数片段', () => {
     expect(isDynamicSegment(':id')).toBe(true)
     expect(isDynamicSegment('company')).toBe(false)
+  })
+})
+
+describe('isWildcardSegment', () => {
+  it('识别通配符片段', () => {
+    expect(isWildcardSegment('*')).toBe(true)
+    expect(isWildcardSegment(':id')).toBe(false)
+    expect(isWildcardSegment('company')).toBe(false)
   })
 })
