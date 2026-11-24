@@ -2,6 +2,7 @@ import { fileURLToPath, URL } from 'node:url'
 
 import { federation } from '@module-federation/vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
 const DEFAULT_REMOTE_PORT = 5001
@@ -61,6 +62,7 @@ export default defineConfig({
   root: 'modules/remote',
   plugins: [
     react(),
+    tailwindcss(),
     federation({
       name: 'remoteApp',
       filename: 'remoteEntry.js',

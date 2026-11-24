@@ -30,5 +30,5 @@
       "@root/*": ["./*"]
     }
   },
-  "include": ["src", "modules/remote/src", "shared"]
+  "include": ["src", "modules", "shared"]
 }
