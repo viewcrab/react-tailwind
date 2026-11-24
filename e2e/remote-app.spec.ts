@@ -7,17 +7,25 @@ test('远程应用独立路由与导航', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: '远程应用' })).toBeVisible()
 
-  await page.getByRole('link', { name: '关于' }).click()
+  // 页面内的 Link 跳转
+  await page.getByRole('link', { name: '查看路由说明' }).click()
   await expect(page).toHaveURL(/\/about$/)
   await expect(
     page.getByRole('heading', { name: '关于远程路由' }),
   ).toBeVisible()
 
-  await page.getByRole('link', { name: '列表' }).click()
+  // 关于页中把路由列表渲染成 Link
+  await page
+    .getByRole('link', { name: /pages\/list\/\[id\]\.page\.tsx/ })
+    .click()
   await expect(page).toHaveURL(/\/list\/1$/)
   await expect(
     page.getByRole('heading', { name: '列表详情' }),
   ).toBeVisible()
+
+  // 顶部导航的 NavLink 跳转
+  await page.getByRole('link', { name: '关于' }).click()
+  await expect(page).toHaveURL(/\/about$/)
 })
 
 test('远程动态路由可直接访问', async ({ page }) => {

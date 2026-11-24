@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { RemoteLink } from '../remote-base'
 
 export default function RemoteNotFound() {
   return (
@@ -8,9 +8,9 @@ export default function RemoteNotFound() {
         远程应用没有匹配到当前路由。
       </p>
       <div>
-        <Link to="/" style={{ color: '#2563eb' }}>
+        <RemoteLink to="/" style={{ color: '#2563eb' }}>
           返回远程首页
-        </Link>
+        </RemoteLink>
       </div>
     </div>
   )

@@ -6,3 +6,15 @@ declare module 'remoteApp/RemoteWidget' {
   const RemoteWidget: ComponentType
   export default RemoteWidget
 }
+
+declare module 'remoteApp/RemoteRoutes' {
+  import type { ComponentType } from 'react'
+
+  interface RemoteRoutesProps {
+    /** 在宿主中的挂载前缀，如 /remote */
+    basePath?: string
+  }
+
+  const RemoteRoutes: ComponentType<RemoteRoutesProps>
+  export default RemoteRoutes
+}

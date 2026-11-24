@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import { lazy, type ComponentType } from 'react'
 import type { RouteObject } from 'react-router-dom'
 
 import {
@@ -40,10 +40,13 @@ entries.sort((a, b) => {
   return a.segments.join('/').localeCompare(b.segments.join('/'))
 })
 
+// 远程路由既用于独立运行的 data router，也通过 useRoutes 嵌入宿主。
+// useRoutes 不处理 RouteObject.lazy，因此这里用 React.lazy 包装页面，
+// 两种场景都能正常按需加载（由外层的 Suspense 兜底）。
 export const autoRoutes: RouteObject[] = entries.map(({ segments, loader }) => {
-  const lazy = () => loader().then((mod) => ({ Component: mod.default }))
+  const Component = lazy(loader)
 
   return segments.length === 0
-    ? { index: true, lazy }
-    : { path: segments.join('/'), lazy }
+    ? { index: true, Component }
+    : { path: segments.join('/'), Component }
 })

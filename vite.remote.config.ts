@@ -66,10 +66,13 @@ export default defineConfig({
       filename: 'remoteEntry.js',
       exposes: {
         './RemoteWidget': './src/RemoteWidget.tsx',
+        './RemoteRoutes': './src/RemoteRoutes.tsx',
       },
       shared: {
         react: { singleton: true },
         'react-dom': { singleton: true },
+        // 嵌入宿主时需要与宿主共用同一个 Router 上下文
+        'react-router-dom': { singleton: true },
       },
     }),
   ],

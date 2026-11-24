@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router-dom'
 
 import RouteFallback from '@/components/RouteFallback'
+import RemotePage from '@/features/remote/RemotePage'
 import RootLayout from '@/layouts/RootLayout'
 
 import { autoRoutes } from './autoRoutes'
@@ -15,6 +16,8 @@ export const router = createBrowserRouter([
     element: <RootLayout />,
     HydrateFallback: RouteFallback,
     children: [
+      // 远程应用路由挂载在 /remote/*（由 remoteApp 的 RemoteRoutes 提供）
+      { path: 'remote/*', element: <RemotePage /> },
       ...autoRoutes,
       {
         path: '*',

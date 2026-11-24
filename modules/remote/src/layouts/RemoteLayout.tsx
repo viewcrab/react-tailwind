@@ -1,5 +1,8 @@
-import { NavLink, Outlet } from 'react-router-dom'
-import type { CSSProperties } from 'react'
+import { Suspense, type CSSProperties } from 'react'
+import { Outlet } from 'react-router-dom'
+
+import RemoteLoading from '../components/RemoteLoading'
+import { RemoteNavLink } from '../remote-base'
 
 const navItems = [
   { to: '/', label: '首页', end: true },
@@ -50,14 +53,14 @@ export default function RemoteLayout() {
         <strong style={{ fontSize: '16px' }}>remoteApp</strong>
         <nav style={navStyle} aria-label="远程应用导航">
           {navItems.map((item) => (
-            <NavLink
+            <RemoteNavLink
               key={item.to}
               to={item.to}
               end={item.end}
               style={({ isActive }) => linkStyle(isActive)}
             >
               {item.label}
-            </NavLink>
+            </RemoteNavLink>
           ))}
         </nav>
       </header>
@@ -72,7 +75,9 @@ export default function RemoteLayout() {
           gap: '20px',
         }}
       >
-        <Outlet />
+        <Suspense fallback={<RemoteLoading />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )

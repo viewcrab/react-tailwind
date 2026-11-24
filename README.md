@@ -51,13 +51,14 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 │  │  └─ RouteFallback.tsx  # 懒加载路由的加载占位
 │  ├─ layouts/
 │  │  └─ RootLayout.tsx     # 全局布局：顶部导航 + 主题切换 + Footer
+│  ├─ features/
+│  │  └─ remote/RemotePage.tsx # /remote/* 宿主容器（挂载远程路由）
 │  ├─ pages/                # 约定式路由目录，自动注册
 │  │  ├─ index.page.tsx     # /
 │  │  ├─ about/index.page.tsx        # /about
 │  │  ├─ company/
 │  │  │  ├─ index.page.tsx           # /company
 │  │  │  └─ [id]/index.page.tsx      # /company/:id
-│  │  ├─ remote/index.page.tsx       # /remote 演示加载远程组件
 │  │  └─ new/list/[id].page.tsx      # /new/list/:id
 │  ├─ router/
 │  │  ├─ autoRoutes.ts      # 扫描 pages 自动生成路由（复用 shared/routePath）
@@ -90,6 +91,8 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 │     └─ src/
 │        ├─ main.tsx        # 远程应用独立运行入口（路由初始化）
 │        ├─ RemoteWidget.tsx # 对外暴露给宿主的组件
+│        ├─ RemoteRoutes.tsx # 对外暴露的路由集合（嵌入宿主 /remote/*）
+│        ├─ remote-base.tsx  # basePath 上下文与 RemoteLink / RemoteNavLink
 │        ├─ components/     # 加载占位、404
 │        ├─ layouts/        # 远程应用布局与导航
 │        ├─ pages/          # 约定式路由页面（*.page.tsx）
@@ -212,10 +215,34 @@ remoteApp 也可以独立访问（<http://127.0.0.1:5001/>），内部使用与�
 - 路由生成：[modules/remote/src/router/autoRoutes.ts](modules/remote/src/router/autoRoutes.ts) 扫描 `modules/remote/src/pages/**/*.page.tsx`；
 - 路径规则复用 [shared/routePath.ts](shared/routePath.ts)，与宿主完全一致（`index`、`[id]`、点分文件名等）；
 - 现有页面：`/`、`/about`、`/list/:id`，新增页面只需在 `modules/remote/src/pages` 下新建 `*.page.tsx`；
-- 布局与导航：[modules/remote/src/layouts/RemoteLayout.tsx](modules/remote/src/layouts/RemoteLayout.tsx)；
+- 页面内使用 `RemoteLink` / `RemoteNavLink` 做路由跳转（见 [remote-base.tsx](modules/remote/src/remote-base.tsx)），会自动拼接当前挂载前缀；
+- 布局与导航：[modules/remote/src/layouts/RemoteLayout.tsx](modules/remote/src/layouts/RemoteLayout.tsx)（顶部使用 `NavLink` 高亮当前路由）；
 - 入口路由：[modules/remote/src/router/index.tsx](modules/remote/src/router/index.tsx)。
 
-宿主仍然只加载暴露的 `RemoteWidget`；如果需要把远程路由整体嵌入宿主，可以再暴露一个路由组件并在宿主挂载。
+### 嵌入宿主的远程路由
+
+远程通过 `./RemoteRoutes` 暴露整个路由集合，宿主在 `/remote/*` 下挂载：
+
+```tsx
+// modules/remote/src/RemoteRoutes.tsx
+const element = useRoutes(routes)
+return <RemoteBaseProvider basePath={basePath}>{element}</RemoteBaseProvider>
+```
+
+```tsx
+// src/features/remote/RemotePage.tsx
+const RemoteRoutes = lazy(() => import('remoteApp/RemoteRoutes'))
+
+<RemoteRoutes basePath="/remote" />
+```
+
+- 宿主路由在 [src/router/index.tsx](src/router/index.tsx) 中注册为 `remote/*`；
+- 远程页面里的 `RemoteLink` 会根据 `basePath` 自动生成 `/remote/about`、`/remote/list/1` 等地址，独立运行时（如 5001）则生成 `/about`、`/list/1`；
+- `react-router-dom` 在两端都配置为 shared singleton，保证宿主与远程使用同一个 Router 上下文；
+- 远程页面的自动路由使用 `React.lazy` 包装（`useRoutes` 不处理 `RouteObject.lazy`），独立运行和嵌入宿主都支持按需加载；
+- 宿主顶部「远程组件」进入 `/remote`，页面内提供「远程首页 / 远程关于 / 远程列表」子导航；未匹配的 `/remote/*` 会显示远程的 404。
+
+> 远程应用未启动时，宿主 `/remote` 会通过 ErrorBoundary 显示提示，而不会白屏。
 
 远程端口支持自定义，优先级为 **CLI 参数 > npm 参数 > `REMOTE_PORT` 环境变量 > 5001**：
 
@@ -474,7 +501,8 @@ npm run test:e2e:ui   # 打开 Playwright UI 调试
 | [e2e/navigation.spec.ts](e2e/navigation.spec.ts) | 首页 / 关于页 / 公司页导航、动态路由 `/company/42` 与 `/new/list/9`、404 页面 |
 | [e2e/theme.spec.ts](e2e/theme.spec.ts) | 深浅色主题切换，以及刷新后从 localStorage 恢复 |
 | [e2e/keep-alive.spec.ts](e2e/keep-alive.spec.ts) | 切换路由后首页组件状态保持（KeepAlive） |
-| [e2e/federation.spec.ts](e2e/federation.spec.ts) | 宿主通过 Module Federation 加载远程组件并交互 |
+| [e2e/federation.spec.ts](e2e/federation.spec.ts) | 宿主加载远程组件、内嵌远程路由 `/remote/*` 的 Link 跳转与远程 404 |
+| [e2e/remote-app.spec.ts](e2e/remote-app.spec.ts) | 远程应用独立路由、`Link` / `NavLink` 跳转与动态路由 |
 
 > E2E 依赖 Node 20+，运行前先 `nvm use 24.12.0`。若机器没有安装 Chrome，可执行 `npx playwright install chromium` 并去掉配置中的 `channel`。
 

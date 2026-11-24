@@ -1,4 +1,6 @@
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
+
+import { RemoteLink } from '../../remote-base'
 
 export default function RemoteListDetailPage() {
   const { id } = useParams()
@@ -12,7 +14,7 @@ export default function RemoteListDetailPage() {
         <code style={{ color: '#2563eb' }}>{id}</code>
       </p>
       <div style={{ display: 'flex', gap: '8px' }}>
-        <Link
+        <RemoteLink
           to="/list/1"
           style={{
             padding: '8px 16px',
@@ -24,8 +26,8 @@ export default function RemoteListDetailPage() {
           }}
         >
           列表 1
-        </Link>
-        <Link
+        </RemoteLink>
+        <RemoteLink
           to="/list/2"
           style={{
             padding: '8px 16px',
@@ -38,8 +40,8 @@ export default function RemoteListDetailPage() {
           }}
         >
           列表 2
-        </Link>
-        <Link
+        </RemoteLink>
+        <RemoteLink
           to="/"
           style={{
             padding: '8px 16px',
@@ -52,7 +54,7 @@ export default function RemoteListDetailPage() {
           }}
         >
           返回首页
-        </Link>
+        </RemoteLink>
       </div>
     </>
   )

@@ -14,8 +14,9 @@ dist-remote
 coverage
 *.local
 
-# Module Federation 生成的类型
+# Module Federation 生成的类型 / 诊断信息
 @mf-types
+.mf
 
 # husky 生成的运行时文件
 .husky/_
