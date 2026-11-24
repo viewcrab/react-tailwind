@@ -47,6 +47,7 @@ export default defineConfig({
     alias: {
       // 使用 @ 指向 src，配置见 tsconfig.app.json 的 paths
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@shared': fileURLToPath(new URL('./shared', import.meta.url)),
     },
   },
   server: {

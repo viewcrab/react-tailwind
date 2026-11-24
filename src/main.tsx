@@ -7,7 +7,7 @@ import { router } from '@/router'
 import { store } from '@/store'
 import { initTheme } from '@/theme/theme'
 
-import '@/styles/global.css'
+import '@/shared/styles/global.css';
 
 initTheme()
 
