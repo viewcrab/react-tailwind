@@ -86,7 +86,9 @@ function isLintable(file: string): boolean {
   if (!/\.(ts|tsx)$/.test(normalized)) {
     return false
   }
-  return !/(^|\/)(node_modules|dist|coverage)\//.test(normalized)
+  return !/(^|\/)(node_modules|dist|dist-remote|coverage|@mf-types)\//.test(
+    normalized,
+  )
 }
 
 function createEslintRunner(server: ViteDevServer) {

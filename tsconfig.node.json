@@ -25,6 +25,7 @@
   },
   "include": [
     "vite.config.ts",
+    "vite.remote.config.ts",
     "playwright.config.ts",
     "vite-plugins/**/*.ts",
     "e2e/**/*.ts"

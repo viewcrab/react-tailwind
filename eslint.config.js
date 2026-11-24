@@ -4,7 +4,16 @@ import tseslint from 'typescript-eslint';
 import { defineConfig } from 'eslint/config';
 import localFilenameCheck from './eslint-plugins/local-filename-check.js';
 export default defineConfig([
-  { ignores: ['dist', 'coverage', 'node_modules'] },
+  {
+    ignores: [
+      'dist',
+      '**/dist-remote',
+      '**/dist-ssr',
+      '@mf-types',
+      'coverage',
+      '**/node_modules',
+    ],
+  },
 
   // 基础推荐配置直接放入数组
   js.configs.recommended,

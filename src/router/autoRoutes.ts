@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import type { RouteObject } from 'react-router-dom'
 
-import { isDynamicSegment, toPathSegments } from './routePath'
+import { isDynamicSegment, toPathSegments } from '../../shared/routePath'
 
 /**
  * 约定式自动路由
@@ -15,7 +15,7 @@ import { isDynamicSegment, toPathSegments } from './routePath'
  *   pages/new.list.[id].page.tsx            -> /new/list/:id
  *   pages/index.[id].page.tsx               -> /:id
  *
- * 路径生成规则见 ./routePath.ts。
+ * 路径生成规则见 ../../shared/routePath.ts。
  */
 
 interface PageModule {

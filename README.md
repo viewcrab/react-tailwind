@@ -26,8 +26,12 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 
 | 命令 | 说明 |
 | --- | --- |
-| `npm run dev` | 启动开发服务器（HMR） |
-| `npm run build` | 类型检查 + 生产构建，输出到 `dist/` |
+| `npm run dev` | 启动宿主应用（HMR，端口 5173） |
+| `npm run dev:remote` | 启动远程应用 remoteApp（默认端口 5001，可传 `-- --port 5004`） |
+| `npm run dev:all` | 同时启动宿主与远程应用 |
+| `npm run build` | 类型检查 + 宿主生产构建，输出到 `dist/` |
+| `npm run build:remote` | 构建远程应用，输出到 `modules/remote/dist-remote/` |
+| `npm run preview:remote` | 预览远程应用构建产物（端口 5001） |
 | `npm run preview` | 本地预览生产构建产物 |
 | `npm run lint` | ESLint 检查全部源码 |
 | `npm test` | 运行单元测试（Vitest，单次） |
@@ -53,10 +57,10 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 │  │  ├─ company/
 │  │  │  ├─ index.page.tsx           # /company
 │  │  │  └─ [id]/index.page.tsx      # /company/:id
+│  │  ├─ remote/index.page.tsx       # /remote 演示加载远程组件
 │  │  └─ new/list/[id].page.tsx      # /new/list/:id
 │  ├─ router/
-│  │  ├─ autoRoutes.ts      # 扫描 pages 自动生成路由
-│  │  ├─ routePath.ts       # 路径生成规则（纯函数，已单测）
+│  │  ├─ autoRoutes.ts      # 扫描 pages 自动生成路由（复用 shared/routePath）
 │  │  └─ index.tsx          # 路由表（布局 + 404）
 │  ├─ store/
 │  │  ├─ index.ts           # configureStore 与 RootState / AppDispatch 类型
@@ -79,9 +83,23 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 ├─ index.html               # 含首屏主题防闪脚本
 ├─ eslint.config.js         # ESLint 9 Flat Config
 ├─ playwright.config.ts     # E2E 配置（复用本机 Chrome）
+├─ modules/
+│  └─ remote/               # Module Federation 远程应用 remoteApp
+│     ├─ index.html         # 远程应用独立入口（端口 5001）
+│     ├─ tsconfig.json      # 远程应用 TS 配置（DTS 插件需要）
+│     └─ src/
+│        ├─ main.tsx        # 远程应用独立运行入口（路由初始化）
+│        ├─ RemoteWidget.tsx # 对外暴露给宿主的组件
+│        ├─ components/     # 加载占位、404
+│        ├─ layouts/        # 远程应用布局与导航
+│        ├─ pages/          # 约定式路由页面（*.page.tsx）
+│        └─ router/         # 自动路由与 createBrowserRouter
+├─ shared/
+│  └─ routePath.ts          # 宿主与远程共用的路由路径生成规则
 ├─ vite-plugins/
 │  └─ eslintConsole.ts      # 开发时 ESLint 结果输出到终端 + 浏览器控制台
-├─ vite.config.ts           # Vite 配置（@ → src 别名）
+├─ vite.config.ts           # 宿主 Vite 配置（@ → src 别名、MF host）
+├─ vite.remote.config.ts    # 远程应用 Vite 配置（MF remote）
 └─ tsconfig*.json           # TypeScript 项目引用配置
 ```
 
@@ -157,6 +175,84 @@ import KeepAliveOutlet from '@/components/KeepAliveOutlet'
 - 已验证：在首页修改状态后切换到其他路由再返回，状态保持不变。
 
 > 如果某个页面希望每次进入都重新挂载（例如登录页），可以在 `KeepAliveOutlet` 中为这类路径跳过缓存或使用独立 key。
+
+## Module Federation
+
+项目包含两个 Vite 应用，通过 [`@module-federation/vite`](https://module-federation.io/integrations/build-tool/vite)（Module Federation 2.0）组合：
+
+| 角色 | 位置 | 端口 | 说明 |
+| --- | --- | --- | --- |
+| host（宿主） | 根目录 / `src` | 5173 | 主应用，运行时加载远程组件 |
+| remote（远程） | `modules/remote/` | 5001 | 独立构建、独立部署，暴露组件 |
+
+- 远程配置：[vite.remote.config.ts](vite.remote.config.ts)，暴露 `./RemoteWidget`；
+- 宿主配置：[vite.config.ts](vite.config.ts)，注册 `remoteApp` 并共享 `react`、`react-dom`、`react-router-dom`（singleton）；
+- 宿主页面：[src/pages/remote/index.page.tsx](src/pages/remote/index.page.tsx)，通过 `lazy(() => import('remoteApp/RemoteWidget'))` 按需加载；
+- 类型声明：[src/types/federation.d.ts](src/types/federation.d.ts)。
+
+```tsx
+const RemoteWidget = lazy(() => import('remoteApp/RemoteWidget'))
+```
+
+### 开发
+
+```bash
+npm run dev:all      # 同时启动 host 与 remote
+# 或分两个终端：
+npm run dev:remote   # 5001
+npm run dev          # 5173
+```
+
+访问 <http://localhost:5173/remote> 查看远程组件。远程应用未启动时，页面会通过 ErrorBoundary 显示提示，而不会白屏。
+
+### 远程应用自己的路由
+
+remoteApp 也可以独立访问（<http://127.0.0.1:5001/>），内部使用与宿主相同的约定式路由：
+
+- 路由生成：[modules/remote/src/router/autoRoutes.ts](modules/remote/src/router/autoRoutes.ts) 扫描 `modules/remote/src/pages/**/*.page.tsx`；
+- 路径规则复用 [shared/routePath.ts](shared/routePath.ts)，与宿主完全一致（`index`、`[id]`、点分文件名等）；
+- 现有页面：`/`、`/about`、`/list/:id`，新增页面只需在 `modules/remote/src/pages` 下新建 `*.page.tsx`；
+- 布局与导航：[modules/remote/src/layouts/RemoteLayout.tsx](modules/remote/src/layouts/RemoteLayout.tsx)；
+- 入口路由：[modules/remote/src/router/index.tsx](modules/remote/src/router/index.tsx)。
+
+宿主仍然只加载暴露的 `RemoteWidget`；如果需要把远程路由整体嵌入宿主，可以再暴露一个路由组件并在宿主挂载。
+
+远程端口支持自定义，优先级为 **CLI 参数 > npm 参数 > `REMOTE_PORT` 环境变量 > 5001**：
+
+```bash
+npm run dev:remote -- --port 5004          # 推荐写法（npm 需要 -- 转发参数）
+npm run dev:remote --port=5004             # 也可以，但 npm 会提示 deprecated 警告
+REMOTE_PORT=5004 npm run dev:remote        # 环境变量
+REMOTE_PORT=5004 npm run dev:all           # 宿主与远程同时使用 5004
+```
+
+注意：
+
+- `npm run dev:remote --port 5004`（空格写法）不生效：npm 会把 `5004` 当作位置参数传给 Vite；
+- 只启动远程并改端口时，宿主需要通过 `MF_REMOTE_ENTRY` 指向新的入口：
+
+```bash
+MF_REMOTE_ENTRY=http://127.0.0.1:5004/remoteEntry.js npm run dev
+```
+
+- `dev:all` 场景下使用 `REMOTE_PORT=5004 npm run dev:all`，宿主的默认入口会自动跟随该端口。
+
+### 构建与部署
+
+```bash
+npm run build:remote    # 产物：modules/remote/dist-remote/（含 remoteEntry.js）
+npm run build           # 宿主产物：dist/
+```
+
+宿主的远程入口地址默认为 `http://127.0.0.1:5001/remoteEntry.js`，部署时通过环境变量覆盖：
+
+```bash
+MF_REMOTE_ENTRY=https://cdn.example.com/modules/remote/remoteEntry.js npm run build
+```
+
+远程产物需要用静态服务器部署在配置的入口地址下（本地可用 `npm run preview:remote`）。
+
+> 说明：远程应用通过 `cacheDir: 'node_modules/.vite'` 使用独立的依赖预构建缓存，避免与宿主共享根目录的 `.vite` 缓存导致 MF 虚拟模块冲突；`@mf-types/` 为 Module Federation 生成的类型文件，已加入 `.gitignore`。
 
 ## 主题与 CSS 变量
 
@@ -350,7 +446,7 @@ npm run test:coverage # 覆盖率报告（输出到 coverage/）
 
 | 测试文件 | 覆盖内容 |
 | --- | --- |
-| [routePath.test.ts](src/router/routePath.test.ts) | 约定式路由的路径生成（`index`、`[id]`、点分文件名等） |
+| [routePath.test.ts](shared/routePath.test.ts) | 约定式路由的路径生成（`index`、`[id]`、点分文件名等） |
 | [autoRoutes.test.ts](src/router/autoRoutes.test.ts) | `import.meta.glob` 扫描结果与静态/动态路由排序 |
 | [userSlice.test.ts](src/store/slices/userSlice.test.ts) | 用户信息初始值、`setUser` / `updateUser` / `clearUser` |
 | [KeepAliveOutlet.test.tsx](src/components/KeepAliveOutlet.test.tsx) | 路由切换后页面组件状态保留 |
@@ -363,7 +459,7 @@ npm run test:coverage # 覆盖率报告（输出到 coverage/）
 使用 **Playwright**，配置见 [playwright.config.ts](playwright.config.ts)：
 
 - 直接使用本机安装的 Chrome（`channel: 'chrome'`），无需执行 `playwright install` 下载浏览器；
-- 运行前自动在 `5175` 端口启动 dev server，结束后自动关闭；
+- 运行前自动启动远程应用（5001）与宿主 dev server（5175），结束后自动关闭；
 - 默认并行执行，CI 下开启重试；失败时保留截图与 trace。
 
 ```bash
@@ -378,6 +474,7 @@ npm run test:e2e:ui   # 打开 Playwright UI 调试
 | [e2e/navigation.spec.ts](e2e/navigation.spec.ts) | 首页 / 关于页 / 公司页导航、动态路由 `/company/42` 与 `/new/list/9`、404 页面 |
 | [e2e/theme.spec.ts](e2e/theme.spec.ts) | 深浅色主题切换，以及刷新后从 localStorage 恢复 |
 | [e2e/keep-alive.spec.ts](e2e/keep-alive.spec.ts) | 切换路由后首页组件状态保持（KeepAlive） |
+| [e2e/federation.spec.ts](e2e/federation.spec.ts) | 宿主通过 Module Federation 加载远程组件并交互 |
 
 > E2E 依赖 Node 20+，运行前先 `nvm use 24.12.0`。若机器没有安装 Chrome，可执行 `npx playwright install chromium` 并去掉配置中的 `channel`。
 
