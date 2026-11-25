@@ -76,7 +76,7 @@ npm run dev      # http://localhost:5173
 │  │     └─ userSlice.ts    # 用户信息 slice
 │  ├─ theme/
 │  │  ├─ theme.ts           # 深浅色主题切换（localStorage 持久化）
-│  │  └─ antdMobile.ts      # antd-mobile 全局样式 + CSS 变量映射 + React 19 兼容
+│  │  └─ antdMobile.ts      # antd-mobile 的 React 19 命令式组件兼容
 │  ├─ test/
 │  │  └─ setup.ts           # 测试环境初始化（jest-dom、matchMedia 桩）
 │  ├─ main.tsx              # 应用入口
@@ -103,7 +103,7 @@ npm run dev      # http://localhost:5173
 │  └─ styles/               # ★ 设计令牌与全局样式
 │     ├─ tokens.css         # 所有公用 CSS 变量（浅色/深色）
 │     ├─ tailwind-theme.css # 令牌 → Tailwind 工具类映射（@theme inline）
-│     ├─ antd-mobile.css    # 令牌 → antd-mobile --adm-* 变量映射
+│     ├─ antd-mobile.css    # 令牌 → antd-mobile --adm-* 变量映射（base 层）
 │     ├─ base.css           # 基础重置（@layer base）
 │     ├─ components.css     # 布局与通用组件样式（@layer components）
 │     └─ global.css         # 汇总入口，main.tsx 中引入
@@ -424,26 +424,34 @@ dispatch(clearUser())
 
 | 文件 | 作用 |
 | --- | --- |
-| [src/theme/antdMobile.ts](src/theme/antdMobile.ts) | 引入组件库 `global.css`、项目变量映射，并用 `unstableSetRender` 适配 React 19 的 Toast/Modal 等命令式组件 |
-| [shared/styles/antd-mobile.css](shared/styles/antd-mobile.css) | 把 `--adm-*` 变量绑定到站点 `--color-*` / `--radius-*` / `--font-sans`；用 `html:root` 提高优先级，并还原被 antd-mobile 覆盖的 html/body 基础样式 |
+| [shared/styles/antd-mobile.css](shared/styles/antd-mobile.css) | 内含 `@layer base`，把 `--adm-*` 变量绑定到站点 `--color-*` / `--radius-*` / `--font-sans` |
+| [shared/styles/global.css](shared/styles/global.css) | 以 `@import 'antd-mobile/es/global/global.css' layer(base)` 引入组件库公用样式，并排在 `base.css` 之前 |
+| [src/theme/antdMobile.ts](src/theme/antdMobile.ts) | 仅处理 React 19 兼容：用 `unstableSetRender` 适配 Toast / Modal 等命令式组件 |
 | [src/pages/mobile/index.page.tsx](src/pages/mobile/index.page.tsx) | 示例页，访问 `/mobile`（顶部导航「移动端」） |
 
-使用方式：在用到 antd-mobile 的页面中引入主题入口，之后直接使用组件：
+使用方式：组件从**具体子路径**引入（避免根入口 `antd-mobile` 再次注入未分层的 global 样式），并用主题入口处理命令式组件兼容：
 
 ```tsx
-import { Button, Toast } from 'antd-mobile'
+import Button from 'antd-mobile/es/components/button'
+import Toast from 'antd-mobile/es/components/toast'
 
 import '@/theme/antdMobile'
 
-<Button color="primary" onClick={() => Toast.show('操作成功')}>
+<Button
+  color="primary"
+  onClick={() => {
+    Toast.show('操作成功')
+  }}
+>
   主要按钮
 </Button>
 ```
 
 说明：
 
-- 只在需要的页面引入 `@/theme/antdMobile`，避免向所有页面注入移动端样式；
-- 主题变量映射使用 `var(--color-*)`，浅色 / 深色切换自动跟随，无需 `ConfigProvider`；
+- antd-mobile 的公用样式统一在 `base` 层：变量默认值 → 项目变量映射 → `base.css`，后者可正常覆盖前者的 html/body 重置；
+- 组件样式（`button.css` 等）由具体组件按需引入，不参与该层；
+- 主题变量使用 `var(--color-*)`，浅色 / 深色切换自动跟随，无需 `ConfigProvider`；
 - 修改 `shared/styles/tokens.css` 即可同步 antd-mobile 的主色、背景、文字、边框、圆角；
 - antd-mobile v5 官方支持到 React 18，React 19 下需通过 `unstableSetRender` 适配，项目已在主题入口中处理。
 

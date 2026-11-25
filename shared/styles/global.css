@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 @import './tokens.css';
+/* antd-mobile 的公用样式与变量映射统一放入 base 层 */
+@import 'antd-mobile/es/global/global.css' layer(base);
+@import './antd-mobile.css';
 @import './base.css';
 @import './components.css';
 @import './tailwind-theme.css';

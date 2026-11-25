@@ -1,12 +1,12 @@
-import {
-  Button,
-  Card,
-  Input,
-  List,
-  Switch,
-  Tag,
-  Toast,
-} from 'antd-mobile'
+// 从具体组件路径引入，避免 antd-mobile 根入口再次注入未分层的 global 样式，
+// 公用样式统一由 shared/styles/global.css 放入 base 层。
+import Button from 'antd-mobile/es/components/button'
+import Card from 'antd-mobile/es/components/card'
+import Input from 'antd-mobile/es/components/input'
+import List from 'antd-mobile/es/components/list'
+import Switch from 'antd-mobile/es/components/switch'
+import Tag from 'antd-mobile/es/components/tag'
+import Toast from 'antd-mobile/es/components/toast'
 
 import { useTheme } from '@/theme/theme'
 import '@/theme/antdMobile'

@@ -235,25 +235,51 @@ npm run dev:all
 
 ### 6.1 引入方式
 
-在用到 antd-mobile 的页面中引入主题入口，然后直接使用组件：
+组件从**具体子路径**引入，并引入主题入口处理 React 19 兼容：
 
 ```tsx
-import { Button, Toast } from 'antd-mobile'
+import Button from 'antd-mobile/es/components/button'
+import Toast from 'antd-mobile/es/components/toast'
 
 import '@/theme/antdMobile'
 
-<Button color="primary" onClick={() => Toast.show('操作成功')}>
+<Button
+  color="primary"
+  onClick={() => {
+    Toast.show('操作成功')
+  }}
+>
   主要按钮
 </Button>
 ```
 
-[src/theme/antdMobile.ts](../src/theme/antdMobile.ts) 做了三件事：
+- 不要使用 `import { Button } from 'antd-mobile'`：根入口会 `import './global'`，重复注入未分层的公用样式，破坏 base 层规则；
+- [src/theme/antdMobile.ts](../src/theme/antdMobile.ts) 只负责调用 `unstableSetRender`，用 `createRoot` 适配 Toast / Modal 等命令式组件（React 19 已移除 `ReactDOM.render`）。
 
-1. 引入 `antd-mobile/es/global`（组件库全局样式与 CSS 变量默认值）；
-2. 引入 `@shared/styles/antd-mobile.css`，把 `--adm-*` 映射到站点变量；
-3. 调用 `unstableSetRender`，用 `createRoot` 适配 React 19 的 Toast / Modal 等命令式组件。
+### 6.2 公用样式与分层
 
-### 6.2 主题映射
+antd-mobile 的公用样式统一放入 `base` 层：
+
+```css
+/* shared/styles/global.css */
+@import 'tailwindcss';
+@import './tokens.css';
+@import 'antd-mobile/es/global/global.css' layer(base);
+@import './antd-mobile.css'; /* 内含 @layer base 的 --adm-* 映射 */
+@import './base.css'; /* 同层、更晚加载，可覆盖组件库的 html/body 重置 */
+@import './components.css';
+@import './tailwind-theme.css';
+```
+
+顺序说明：
+
+1. `antd-mobile` 默认变量与基础样式；
+2. 项目 `--adm-*` 变量映射（同层后写，覆盖默认值）；
+3. `base.css`（同层更晚，覆盖 body 字体/颜色/背景等）。
+
+组件自身的样式（`button.css`、`card.css` 等）由具体组件按需引入，不参与分层。
+
+### 6.3 主题映射
 
 | antd-mobile 变量 | 站点变量 |
 | --- | --- |
@@ -268,11 +294,11 @@ import '@/theme/antdMobile'
 | `--adm-font-family` | `--font-sans` |
 
 - 浅色 / 深色自动跟随站点 `data-theme`，不需要 `ConfigProvider`；
-- 映射文件用 `html:root` 提高优先级，覆盖 antd-mobile 默认的 `:root` 变量；
-- 同时用更高优先级还原 antd-mobile `global.css` 对 html/body 的重置，避免访问 `/mobile` 后影响整个应用；
+- 变量映射与组件库默认值都在 `base` 层，映射文件后加载即可覆盖；
+- 站点 `base.css` 同样在 base 层且更晚加载，因此组件库对 html/body 的重置不会影响其他页面；
 - 修改主题只需改 `shared/styles/tokens.css`。
 
-### 6.3 示例与测试
+### 6.4 示例与测试
 
 - 示例页：`src/pages/mobile/index.page.tsx`，访问 <http://localhost:5173/mobile>（顶部导航「移动端」）；
 - E2E：`e2e/antd-mobile.spec.ts`（主色 / 卡片背景 / 深色切换 / Toast）。

@@ -1,17 +1,16 @@
 import { createRoot, type Root } from 'react-dom/client'
 import { unstableSetRender } from 'antd-mobile/es/utils/unstable-render'
 
-import 'antd-mobile/es/global'
-
-import '@shared/styles/antd-mobile.css'
-
 /**
- * antd-mobile v5 全局样式 + React 19 兼容。
+ * antd-mobile React 19 兼容。
  *
- * 1. 先引入组件库自带的 global.css（CSS 变量默认值、body/链接基础样式），
- *    再引入项目的变量映射与基础样式覆盖；
- * 2. v5 的 Toast / Modal 等命令式组件通过 ReactDOM.render 挂载，
- *    React 19 已移除该 API，需要使用 unstableSetRender 换成 createRoot。
+ * 样式部分已统一放入 base 层：
+ *   - shared/styles/global.css 引入 antd-mobile/es/global 与变量映射；
+ *   - 组件样式由 antd-mobile 组件自身按需引入。
+ *
+ * 这里只处理 v5 的 Toast / Modal 等命令式组件：
+ * 它们通过 ReactDOM.render 挂载，React 19 已移除该 API，
+ * 需要用 unstableSetRender 换成 createRoot。
  *
  * 使用方式：在用到 antd-mobile 的页面/组件中 import '@/theme/antdMobile'。
  */

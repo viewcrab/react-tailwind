@@ -1,79 +1,66 @@
 /**
  * Ant Design Mobile（antd-mobile v5）主题与项目设计令牌合并。
  *
- * antd-mobile 通过 --adm-* CSS 变量换肤（无 ConfigProvider token），
- * 这里把站点的 --color-* 变量赋给对应的 --adm-* 变量：
- *   - 只需要维护 shared/styles/tokens.css；
- *   - 浅色 / 深色由 [data-theme] 自动跟随（见文件末尾）；
- *   - 必须排在 antd-mobile 自带样式之后，才能覆盖其默认值。
+ * 本文件被 @layer base 包裹，与 antd-mobile 自带的 global.css 一起放在 base 层：
+ *   - 组件库默认变量在 global.css 中定义，本文件在其后覆盖；
+ *   - base.css 再之后加载，覆盖组件库对 html/body 的基础重置；
+ *   - 组件库的组件样式（button.css 等）仍是独立样式，不参与合并。
+ *
+ * 只维护 shared/styles/tokens.css，浅色 / 深色由 [data-theme] 自动跟随。
  */
 
-html:root {
-  /* 品牌色 */
-  --adm-color-primary: var(--color-primary);
-  --adm-color-success: var(--color-success);
-  --adm-color-warning: var(--color-warning);
-  --adm-color-danger: var(--color-danger);
+@layer base {
+  :root {
+    /* 品牌色 */
+    --adm-color-primary: var(--color-primary);
+    --adm-color-success: var(--color-success);
+    --adm-color-warning: var(--color-warning);
+    --adm-color-danger: var(--color-danger);
 
-  /* 文字 */
-  --adm-color-text: var(--color-text);
-  --adm-color-text-secondary: var(--color-text-secondary);
-  --adm-color-weak: var(--color-text-secondary);
-  --adm-color-light: var(--color-text-tertiary);
+    /* 文字 */
+    --adm-color-text: var(--color-text);
+    --adm-color-text-secondary: var(--color-text-secondary);
+    --adm-color-weak: var(--color-text-secondary);
+    --adm-color-light: var(--color-text-tertiary);
 
-  /* 背景与边框 */
-  --adm-color-background: var(--color-surface);
-  --adm-color-background-body: var(--color-bg);
-  --adm-color-box: var(--color-surface-muted);
-  --adm-color-fill-content: var(--color-surface-muted);
-  --adm-color-border: var(--color-border);
-  --adm-border-color: var(--color-border);
+    /* 背景与边框 */
+    --adm-color-background: var(--color-surface);
+    --adm-color-background-body: var(--color-bg);
+    --adm-color-box: var(--color-surface-muted);
+    --adm-color-fill-content: var(--color-surface-muted);
+    --adm-color-border: var(--color-border);
+    --adm-border-color: var(--color-border);
 
-  /* 圆角 */
-  --adm-radius-s: var(--radius-sm);
-  --adm-radius-m: var(--radius-md);
-  --adm-radius-l: var(--radius-lg);
+    /* 圆角 */
+    --adm-radius-s: var(--radius-sm);
+    --adm-radius-m: var(--radius-md);
+    --adm-radius-l: var(--radius-lg);
 
-  /* 字体 */
-  --adm-font-family: var(--font-sans);
-}
+    /* 字体 */
+    --adm-font-family: var(--font-sans);
+  }
 
-/*
- * antd-mobile 默认用 html[data-prefers-color-scheme='dark'] 切换暗色，
- * 项目用 html[data-theme='dark']，这里把暗色下的 --adm-* 重新绑定到语义变量
- * （语义变量自身已在 tokens.css 中按主题定义）。
- */
-html[data-theme='dark']:root {
-  --adm-color-primary: var(--color-primary);
-  --adm-color-success: var(--color-success);
-  --adm-color-warning: var(--color-warning);
-  --adm-color-danger: var(--color-danger);
+  /*
+   * antd-mobile 默认用 html[data-prefers-color-scheme='dark'] 切换暗色，
+   * 项目用 html[data-theme='dark']，这里把暗色下的 --adm-* 重新绑定到语义变量
+   * （语义变量自身已在 tokens.css 中按主题定义）。
+   */
+  [data-theme='dark'] {
+    --adm-color-primary: var(--color-primary);
+    --adm-color-success: var(--color-success);
+    --adm-color-warning: var(--color-warning);
+    --adm-color-danger: var(--color-danger);
 
-  --adm-color-text: var(--color-text);
-  --adm-color-text-secondary: var(--color-text-secondary);
-  --adm-color-weak: var(--color-text-secondary);
-  --adm-color-light: var(--color-text-tertiary);
+    --adm-color-text: var(--color-text);
+    --adm-color-text-secondary: var(--color-text-secondary);
+    --adm-color-weak: var(--color-text-secondary);
+    --adm-color-light: var(--color-text-tertiary);
 
-  --adm-color-background: var(--color-surface);
-  --adm-color-background-body: var(--color-bg);
-  --adm-color-box: var(--color-surface-muted);
-  --adm-color-fill-content: var(--color-surface-muted);
-  --adm-color-border: var(--color-border);
-  --adm-border-color: var(--color-border);
-}
-
-/*
- * antd-mobile 的 global.css 会重置 html / body（字体、字号、背景），
- * 且它是未分层样式，会覆盖 @layer base 中的站点基础样式。
- * 这里用更高优先级把站点基础样式还原，避免访问移动端页面后影响整个应用。
- */
-html:root {
-  background-color: var(--color-bg);
-}
-
-html body {
-  color: var(--color-text);
-  background-color: var(--color-bg);
-  font-family: var(--font-sans);
-  font-size: var(--text-base);
+    --adm-color-background: var(--color-surface);
+    --adm-color-background-body: var(--color-bg);
+    --adm-color-box: var(--color-surface-muted);
+    --adm-color-fill-content: var(--color-surface-muted);
+    --adm-color-border: var(--color-border);
+    --adm-border-color: var(--color-border);
+  }
 }
