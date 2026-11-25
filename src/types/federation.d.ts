@@ -9,10 +9,13 @@ declare module 'remoteApp/RemoteWidget' {
 
 declare module 'remoteApp/RemoteRoutes' {
   import type { ComponentType } from 'react'
+  import type { Location } from 'react-router-dom'
 
   interface RemoteRoutesProps {
     /** 在宿主中的挂载前缀，如 /remote */
     basePath?: string
+    /** 固定用于路由匹配的 location（宿主 KeepAlive 传入） */
+    location?: Location
   }
 
   const RemoteRoutes: ComponentType<RemoteRoutesProps>

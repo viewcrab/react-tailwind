@@ -2,10 +2,14 @@ import {
   Component,
   lazy,
   Suspense,
+  useContext,
+  useMemo,
   type ErrorInfo,
   type ReactNode,
 } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, type Location } from 'react-router-dom'
+
+import { KeepAlivePathContext } from '@/components/KeepAliveOutlet'
 
 /** 通过 Module Federation 加载远程应用的路由集合 */
 const RemoteRoutes = lazy(() => import('remoteApp/RemoteRoutes'))
@@ -59,6 +63,23 @@ class RemoteErrorBoundary extends Component<
 }
 
 export default function RemotePage() {
+  // 宿主 KeepAlive 提供的缓存键：固定远程路由使用的 location，
+  // 避免页面隐藏后跟随全局 location 重新匹配而被卸载。
+  const keepAlivePath = useContext(KeepAlivePathContext)
+  const remoteLocation = useMemo<Location | undefined>(
+    () =>
+      keepAlivePath
+        ? {
+            pathname: keepAlivePath,
+            search: '',
+            hash: '',
+            state: null,
+            key: keepAlivePath,
+          }
+        : undefined,
+    [keepAlivePath],
+  )
+
   return (
     <div className="page container">
       <span className="badge">Module Federation</span>
@@ -87,7 +108,7 @@ export default function RemotePage() {
 
       <Suspense fallback={<div className="card">远程组件加载中…</div>}>
         <RemoteErrorBoundary>
-          <RemoteRoutes basePath="/remote" />
+          <RemoteRoutes basePath="/remote" location={remoteLocation} />
         </RemoteErrorBoundary>
       </Suspense>
     </div>

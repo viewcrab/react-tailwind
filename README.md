@@ -2,6 +2,8 @@
 
 基于 Vite 8 + React 19 + TypeScript 的前端项目模板，已配置路由、Redux Toolkit 状态管理、Tailwind CSS、ESLint 和一套基于 CSS 变量的主题系统。
 
+> **完整使用说明**（启动方式、路由约定、KeepAlive、Module Federation、测试、提交校验、常见问题）见 [docs/usage.md](docs/usage.md)。
+
 ## 环境要求
 
 - Node.js **>= 20.19**（推荐 24.x）
@@ -19,8 +21,12 @@
 
 ```bash
 npm install
-npm run dev      # 启动开发服务器，默认 http://localhost:5173
+npm run dev:all  # 同时启动宿主(5173)与远程应用(5001)，推荐
+# 或只启动宿主：
+npm run dev      # http://localhost:5173
 ```
+
+> 启动前请确认已 `nvm use 24.12.0`，详见 [docs/usage.md](docs/usage.md)。
 
 ## 常用命令
 
@@ -244,7 +250,8 @@ const RemoteRoutes = lazy(() => import('remoteApp/RemoteRoutes'))
 - `react-router-dom` 在两端都配置为 shared singleton，保证宿主与远程使用同一个 Router 上下文；
 - 远程页面的自动路由使用 `React.lazy` 包装（`useRoutes` 不处理 `RouteObject.lazy`），独立运行和嵌入宿主都支持按需加载；
 - 宿主顶部「远程组件」进入 `/remote`，页面内提供「远程首页 / 远程关于 / 远程列表」子导航；未匹配的 `/remote/*` 会显示远程的 404；
-- 嵌入宿主时由宿主的 KeepAliveOutlet 负责缓存，远程侧不重复包装；切换远程子路由再返回时，页面状态同样保留（E2E 已覆盖）。
+- 嵌入宿主时由宿主的 KeepAliveOutlet 负责缓存，远程侧不重复包装；切换远程子路由再返回时，页面状态同样保留（E2E 已覆盖）；
+- 宿主会把缓存键通过 `KeepAlivePathContext` 传给远程容器，`RemoteRoutes` 用 `useRoutes(routes, location)` 固定各缓存页面的 location，避免隐藏页面跟随全局 location 重新匹配而被卸载。
 
 > 远程应用未启动时，宿主 `/remote` 会通过 ErrorBoundary 显示提示，而不会白屏。
 

@@ -1,5 +1,12 @@
-import { Activity, useState, type ReactNode } from 'react'
+import { Activity, createContext, useState, type ReactNode } from 'react'
 import { useLocation, useOutlet } from 'react-router-dom'
+
+/**
+ * 提供给缓存页面的当前缓存键（host pathname）。
+ * 嵌套路由（如 Module Federation 远程路由）可以据此固定自己的 location，
+ * 避免被隐藏后仍跟随全局 location 重新匹配、导致页面被卸载。
+ */
+export const KeepAlivePathContext = createContext<string | null>(null)
 
 /** 最多缓存的页面数量，超出后按访问顺序淘汰最早的页面 */
 const MAX_CACHE = 10
@@ -41,7 +48,9 @@ export default function KeepAliveOutlet() {
           name={key}
           mode={key === pathname ? 'visible' : 'hidden'}
         >
-          {node}
+          <KeepAlivePathContext.Provider value={key}>
+            {node}
+          </KeepAlivePathContext.Provider>
         </Activity>
       ))}
     </>
