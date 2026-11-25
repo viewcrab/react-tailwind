@@ -1,6 +1,6 @@
 # React + Vite + TypeScript Starter
 
-基于 Vite 8 + React 19 + TypeScript 的前端项目模板，已配置路由、Redux Toolkit 状态管理、Tailwind CSS、ESLint 和一套基于 CSS 变量的主题系统。
+基于 Vite 8 + React 19 + TypeScript 的前端项目模板，已配置路由、Redux Toolkit 状态管理、Ant Design 6、Tailwind CSS、ESLint 和一套基于 CSS 变量的主题系统。
 
 > **完整使用说明**（启动方式、路由约定、KeepAlive、Module Federation、测试、提交校验、常见问题）见 [docs/usage.md](docs/usage.md)。
 
@@ -50,6 +50,8 @@ npm run dev      # http://localhost:5173
 
 ```
 ├─ public/                  # 静态资源（favicon 等）
+├─ docs/
+│  └─ usage.md              # ★ 完整使用说明
 ├─ src/
 │  ├─ components/
 │  │  ├─ KeepAliveOutlet.tsx # 路由级 KeepAlive（基于 React Activity）
@@ -60,6 +62,7 @@ npm run dev      # http://localhost:5173
 │  ├─ pages/                # 约定式路由目录，自动注册
 │  │  ├─ index.page.tsx     # /
 │  │  ├─ about/index.page.tsx        # /about
+│  │  ├─ antd/index.page.tsx         # /antd（Ant Design 示例）
 │  │  ├─ company/
 │  │  │  ├─ index.page.tsx           # /company
 │  │  │  └─ [id]/index.page.tsx      # /company/:id
@@ -67,24 +70,29 @@ npm run dev      # http://localhost:5173
 │  │  └─ new/list/[id].page.tsx      # /new/list/:id
 │  ├─ router/
 │  │  ├─ autoRoutes.ts      # 扫描 pages 自动生成路由（复用 shared/routePath）
+│  │  ├─ routePath.ts       # 转导出 shared/routePath
 │  │  └─ index.tsx          # 路由表（布局 + 404）
 │  ├─ store/
 │  │  ├─ index.ts           # configureStore 与 RootState / AppDispatch 类型
 │  │  ├─ hooks.ts           # useAppDispatch / useAppSelector
 │  │  └─ slices/
 │  │     └─ userSlice.ts    # 用户信息 slice
-│  ├─ styles/
-│  │  ├─ tokens.css         # ★ 设计令牌：所有公用 CSS 变量
-│  │  ├─ tailwind-theme.css # 令牌 → Tailwind 工具类映射（@theme inline）
-│  │  ├─ base.css           # 基础重置与全局元素样式（@layer base）
-│  │  ├─ components.css     # 布局与通用组件样式（@layer components）
-│  │  └─ global.css         # 汇总入口，main.tsx 中引入
 │  ├─ theme/
-│  │  └─ theme.ts           # 深浅色主题切换（localStorage 持久化）
+│  │  ├─ theme.ts           # 深浅色主题切换（localStorage 持久化）
+│  │  ├─ antdTheme.ts       # CSS 变量 → Ant Design token
+│  │  └─ AntdThemeProvider.tsx # ConfigProvider + antd App
 │  ├─ test/
 │  │  └─ setup.ts           # 测试环境初始化（jest-dom、matchMedia 桩）
 │  ├─ main.tsx              # 应用入口
 │  └─ vite-env.d.ts
+├─ shared/
+│  ├─ routePath.ts          # 宿主与远程共用的路由路径生成规则
+│  └─ styles/               # ★ 设计令牌与全局样式
+│     ├─ tokens.css         # 所有公用 CSS 变量（浅色/深色）
+│     ├─ tailwind-theme.css # 令牌 → Tailwind 工具类映射（@theme inline）
+│     ├─ base.css           # 基础重置（@layer base）
+│     ├─ components.css     # 布局与通用组件样式（@layer components）
+│     └─ global.css         # 汇总入口，main.tsx 中引入
 ├─ e2e/                     # Playwright E2E 用例
 ├─ index.html               # 含首屏主题防闪脚本
 ├─ eslint.config.js         # ESLint 9 Flat Config
@@ -102,8 +110,6 @@ npm run dev      # http://localhost:5173
 │        ├─ layouts/        # 远程应用布局与导航
 │        ├─ pages/          # 约定式路由页面（*.page.tsx）
 │        └─ router/         # 自动路由与 createBrowserRouter
-├─ shared/
-│  └─ routePath.ts          # 宿主与远程共用的路由路径生成规则
 ├─ vite-plugins/
 │  └─ eslintConsole.ts      # 开发时 ESLint 结果输出到终端 + 浏览器控制台
 ├─ vite.config.ts           # 宿主 Vite 配置（@ → src 别名、MF host）
@@ -415,6 +421,30 @@ dispatch(clearUser())
 <div className="bg-surface dark:bg-surface-muted">...</div>
 ```
 
+## Ant Design
+
+使用 **Ant Design 6.7.2**，主题与项目 CSS 变量合并：
+
+- [src/theme/antdTheme.ts](src/theme/antdTheme.ts)：从 `shared/styles/tokens.css` 读取颜色、圆角、字体；深色模式叠加 `theme.darkAlgorithm`；
+- [src/theme/AntdThemeProvider.tsx](src/theme/AntdThemeProvider.tsx)：全局 `ConfigProvider`（zhCN）+ antd `App`，已在 [src/main.tsx](src/main.tsx) 挂载；
+- 示例页：[src/pages/antd/index.page.tsx](src/pages/antd/index.page.tsx)，访问 `/antd` 或点击顶部「组件库」。
+
+在任意组件中直接使用 antd 组件即可，无需再包 `ConfigProvider`：
+
+```tsx
+import { Button } from 'antd'
+
+<Button type="primary">主要按钮</Button>
+```
+
+主题同步：
+
+- 修改 `shared/styles/tokens.css` 中的品牌色、背景、边框、圆角等变量，antd 会随主题自动变化；
+- 深色模式由站点 `data-theme="dark"` 驱动，antd 同步切换为 `darkAlgorithm`；
+- 深色下 antd 会对 seed 色做暗色映射，主色与 CSS 变量接近但不会逐像素相同。
+
+> 未引入 `antd/dist/reset.css`：它是未分层样式，会覆盖 Tailwind / base.css 的 `@layer` 规则。项目自身的 `base.css` 已提供基础重置。
+
 ## 路径别名
 
 `@` 指向 `src`，已在 `vite.config.ts` 与 `tsconfig.app.json` 中同步配置：
@@ -489,6 +519,7 @@ npm run test:coverage # 覆盖率报告（输出到 coverage/）
 | [userSlice.test.ts](src/store/slices/userSlice.test.ts) | 用户信息初始值、`setUser` / `updateUser` / `clearUser` |
 | [KeepAliveOutlet.test.tsx](src/components/KeepAliveOutlet.test.tsx) | 路由切换后页面组件状态保留 |
 | [theme.test.ts](src/theme/theme.test.ts) | 主题应用、localStorage 持久化、切换、跟随系统偏好 |
+| [antdTheme.test.ts](src/theme/antdTheme.test.ts) | antd token 与站点 CSS 变量映射、深色算法 |
 
 写测试时显式从 `vitest` 导入 `describe / it / expect / vi`，组件测试使用 `@testing-library/react` 与 `@testing-library/user-event`。
 
@@ -514,6 +545,7 @@ npm run test:e2e:ui   # 打开 Playwright UI 调试
 | [e2e/keep-alive.spec.ts](e2e/keep-alive.spec.ts) | 切换路由后首页组件状态保持（KeepAlive） |
 | [e2e/federation.spec.ts](e2e/federation.spec.ts) | 宿主加载远程组件、内嵌远程路由 `/remote/*` 的 Link 跳转、状态保留与远程 404 |
 | [e2e/remote-app.spec.ts](e2e/remote-app.spec.ts) | 远程应用独立路由、`Link` / `NavLink` 跳转、KeepAlive 状态保留与动态路由 |
+| [e2e/antd.spec.ts](e2e/antd.spec.ts) | Ant Design 主题与站点主题联动、消息上下文 |
 
 > E2E 依赖 Node 20+，运行前先 `nvm use 24.12.0`。若机器没有安装 Chrome，可执行 `npx playwright install chromium` 并去掉配置中的 `channel`。
 

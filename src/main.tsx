@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router-dom'
 
 import { router } from '@/router'
 import { store } from '@/store'
+import AntdThemeProvider from '@/theme/AntdThemeProvider'
 import { initTheme } from '@/theme/theme'
 
 import '@shared/styles/global.css'
@@ -20,7 +21,9 @@ if (!container) {
 createRoot(container).render(
   <StrictMode>
     <Provider store={store}>
-      <RouterProvider router={router} />
+      <AntdThemeProvider>
+        <RouterProvider router={router} />
+      </AntdThemeProvider>
     </Provider>
   </StrictMode>,
 )

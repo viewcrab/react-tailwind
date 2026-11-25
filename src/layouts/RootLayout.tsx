@@ -7,6 +7,7 @@ const navItems = [
   { to: '/', label: '首页', end: true },
   { to: '/company', label: '公司', end: false },
   { to: '/remote', label: '远程组件', end: false },
+  { to: '/antd', label: '组件库', end: false },
   { to: '/about', label: '关于', end: false },
 ]
 

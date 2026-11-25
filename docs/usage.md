@@ -229,9 +229,63 @@ npm run dev:all
 
 ---
 
-## 6. 测试
+## 6. Ant Design
 
-### 6.1 单元测试（Vitest + React Testing Library）
+使用 **Ant Design 6.7.2**（支持 React 19），主题与站点 CSS 变量合并。
+
+### 6.1 全局配置
+
+- Provider：[src/theme/AntdThemeProvider.tsx](../src/theme/AntdThemeProvider.tsx)
+  - `ConfigProvider locale={zhCN}` + antd `App`；
+  - 已在 [src/main.tsx](../src/main.tsx) 包裹 `RouterProvider`，业务组件无需再包。
+- 主题映射：[src/theme/antdTheme.ts](../src/theme/antdTheme.ts)
+  - 颜色 / 圆角 / 字体从 `shared/styles/tokens.css` 读取；
+  - 浅色使用 `defaultAlgorithm`，深色使用 `darkAlgorithm`；
+  - `colorPrimary`、背景、文字、边框、分割线都映射到站点语义变量。
+
+### 6.2 使用组件
+
+直接导入 antd 组件即可：
+
+```tsx
+import { Button, Card } from 'antd'
+
+<Card title="示例">
+  <Button type="primary">主要按钮</Button>
+</Card>
+```
+
+消息、通知等需要上下文的能力，使用 `App.useApp()`：
+
+```tsx
+import { App } from 'antd'
+
+const { message } = App.useApp()
+message.success('操作成功')
+```
+
+### 6.3 修改主题
+
+只需要改 `shared/styles/tokens.css`：
+
+- 修改 `--color-brand-600`（或 `--color-primary`）→ antd 主色同步；
+- 修改 `--color-bg` / `--color-surface` / `--color-text` / `--color-border` → 背景、文字、边框同步；
+- 修改 `--radius-*`、`--font-sans` → antd 圆角、字体同步；
+- 深色主题的覆盖写在 `[data-theme='dark']` 中，antd 自动读取。
+
+> 深色模式下 antd 会对 seed 色做暗色映射，主色与 CSS 变量接近但不保证逐像素相同。
+
+### 6.4 示例与测试
+
+- 示例页：`src/pages/antd/index.page.tsx`，访问 <http://localhost:5173/antd>（顶部导航「组件库」）；
+- 单元测试：`src/theme/antdTheme.test.ts`；
+- E2E：`e2e/antd.spec.ts`（验证按钮主色、卡片背景、深色切换与 message）。
+
+> 项目未引入 `antd/dist/reset.css`：它属于未分层样式，会覆盖 Tailwind 与 `base.css` 的 `@layer` 规则；项目自带的基础重置已满足需求。
+
+## 7. 测试
+
+### 7.1 单元测试（Vitest + React Testing Library）
 
 ```bash
 npm test              # 单次
@@ -243,7 +297,7 @@ npm run test:coverage # 覆盖率
 - 路由路径规则测试：`shared/routePath.test.ts`；
 - `vitest` 配置在 `vite.config.ts` 的 `test` 字段。
 
-### 6.2 E2E（Playwright）
+### 7.2 E2E（Playwright）
 
 ```bash
 npm run test:e2e      # 自动启动 remote(5001) + host(5175)
@@ -263,9 +317,9 @@ npx playwright test -g "状态保留"
 
 ---
 
-## 7. 代码检查与提交
+## 8. 代码检查与提交
 
-### 7.1 开发时实时检查
+### 8.1 开发时实时检查
 
 `npm run dev` 时，ESLint 结果会同时输出到：
 
@@ -274,7 +328,7 @@ npx playwright test -g "状态保留"
 
 修复后控制台提示「`[eslint] 未发现问题`」。
 
-### 7.2 手动检查
+### 8.2 手动检查
 
 ```bash
 npm run lint
@@ -282,7 +336,7 @@ npm run lint
 
 页面文件名规则由 `eslint-plugins/local-filename-check.js` 校验，`_` 开头的通配页面是允许的。
 
-### 7.3 提交校验
+### 8.3 提交校验
 
 - husky + lint-staged：只检查本次暂存区的 `*.{ts,tsx}`；
 - `eslint --max-warnings=0`，warning 也会阻止提交；
@@ -295,15 +349,19 @@ git commit --no-verify -m "..."
 
 ---
 
-## 8. 目录速查
+## 9. 目录速查
 
 ```text
 src/
-├─ pages/                  # 宿主约定式路由（含 remote/_.page.tsx → /remote/*）
+├─ pages/                  # 宿主约定式路由（含 remote/_.page.tsx → /remote/*、antd/index.page.tsx）
 ├─ components/KeepAliveOutlet.tsx
 ├─ layouts/RootLayout.tsx
 ├─ router/                 # autoRoutes / index / routePath（转导出 shared）
 ├─ store/                  # Redux Toolkit
+├─ theme/
+│  ├─ theme.ts             # 深浅色主题切换
+│  ├─ antdTheme.ts         # CSS 变量 → antd token
+│  └─ AntdThemeProvider.tsx
 └─ types/federation.d.ts   # 远程模块类型声明
 
 shared/
@@ -326,7 +384,7 @@ playwright.config.ts       # E2E 配置
 
 ---
 
-## 9. 常见问题
+## 10. 常见问题
 
 | 现象 | 处理 |
 | --- | --- |
