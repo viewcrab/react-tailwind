@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.15.0",
+    "antd-mobile": "^5.43.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-redux": "^9.3.1",

@@ -229,9 +229,59 @@ npm run dev:all
 
 ---
 
-## 6. 测试
+## 6. Ant Design Mobile
 
-### 6.1 单元测试（Vitest + React Testing Library）
+移动端组件库 **antd-mobile 5.43.0**，主题与站点 CSS 变量合并（PC 端 Ant Design 未引入）。
+
+### 6.1 引入方式
+
+在用到 antd-mobile 的页面中引入主题入口，然后直接使用组件：
+
+```tsx
+import { Button, Toast } from 'antd-mobile'
+
+import '@/theme/antdMobile'
+
+<Button color="primary" onClick={() => Toast.show('操作成功')}>
+  主要按钮
+</Button>
+```
+
+[src/theme/antdMobile.ts](../src/theme/antdMobile.ts) 做了三件事：
+
+1. 引入 `antd-mobile/es/global`（组件库全局样式与 CSS 变量默认值）；
+2. 引入 `@shared/styles/antd-mobile.css`，把 `--adm-*` 映射到站点变量；
+3. 调用 `unstableSetRender`，用 `createRoot` 适配 React 19 的 Toast / Modal 等命令式组件。
+
+### 6.2 主题映射
+
+| antd-mobile 变量 | 站点变量 |
+| --- | --- |
+| `--adm-color-primary` | `--color-primary` |
+| `--adm-color-success` / `warning` / `danger` | `--color-success` / `--color-warning` / `--color-danger` |
+| `--adm-color-text` / `text-secondary` / `weak` / `light` | `--color-text` / `--color-text-secondary` / `--color-text-tertiary` |
+| `--adm-color-background` | `--color-surface` |
+| `--adm-color-background-body` | `--color-bg` |
+| `--adm-color-box` / `fill-content` | `--color-surface-muted` |
+| `--adm-color-border` | `--color-border` |
+| `--adm-radius-s` / `m` / `l` | `--radius-sm` / `md` / `lg` |
+| `--adm-font-family` | `--font-sans` |
+
+- 浅色 / 深色自动跟随站点 `data-theme`，不需要 `ConfigProvider`；
+- 映射文件用 `html:root` 提高优先级，覆盖 antd-mobile 默认的 `:root` 变量；
+- 同时用更高优先级还原 antd-mobile `global.css` 对 html/body 的重置，避免访问 `/mobile` 后影响整个应用；
+- 修改主题只需改 `shared/styles/tokens.css`。
+
+### 6.3 示例与测试
+
+- 示例页：`src/pages/mobile/index.page.tsx`，访问 <http://localhost:5173/mobile>（顶部导航「移动端」）；
+- E2E：`e2e/antd-mobile.spec.ts`（主色 / 卡片背景 / 深色切换 / Toast）。
+
+> Toast、Modal 等命令式组件必须在引入 `@/theme/antdMobile` 后才能正常工作（React 19 适配）。
+
+## 7. 测试
+
+### 7.1 单元测试（Vitest + React Testing Library）
 
 ```bash
 npm test              # 单次
@@ -243,7 +293,7 @@ npm run test:coverage # 覆盖率
 - 路由路径规则测试：`shared/routePath.test.ts`；
 - `vitest` 配置在 `vite.config.ts` 的 `test` 字段。
 
-### 6.2 E2E（Playwright）
+### 7.2 E2E（Playwright）
 
 ```bash
 npm run test:e2e      # 自动启动 remote(5001) + host(5175)
@@ -263,9 +313,9 @@ npx playwright test -g "状态保留"
 
 ---
 
-## 7. 代码检查与提交
+## 8. 代码检查与提交
 
-### 7.1 开发时实时检查
+### 8.1 开发时实时检查
 
 `npm run dev` 时，ESLint 结果会同时输出到：
 
@@ -274,7 +324,7 @@ npx playwright test -g "状态保留"
 
 修复后控制台提示「`[eslint] 未发现问题`」。
 
-### 7.2 手动检查
+### 8.2 手动检查
 
 ```bash
 npm run lint
@@ -282,7 +332,7 @@ npm run lint
 
 页面文件名规则由 `eslint-plugins/local-filename-check.js` 校验，`_` 开头的通配页面是允许的。
 
-### 7.3 提交校验
+### 8.3 提交校验
 
 - husky + lint-staged：只检查本次暂存区的 `*.{ts,tsx}`；
 - `eslint --max-warnings=0`，warning 也会阻止提交；
@@ -295,20 +345,23 @@ git commit --no-verify -m "..."
 
 ---
 
-## 8. 目录速查
+## 9. 目录速查
 
 ```text
 src/
-├─ pages/                  # 宿主约定式路由（含 remote/_.page.tsx → /remote/*）
+├─ pages/                  # 宿主约定式路由（含 remote/_.page.tsx → /remote/*、mobile/index.page.tsx）
 ├─ components/KeepAliveOutlet.tsx
 ├─ layouts/RootLayout.tsx
 ├─ router/                 # autoRoutes / index / routePath（转导出 shared）
 ├─ store/                  # Redux Toolkit
+├─ theme/
+│  ├─ theme.ts             # 浅色/深色主题
+│  └─ antdMobile.ts        # antd-mobile 样式入口 + React 19 兼容
 └─ types/federation.d.ts   # 远程模块类型声明
 
 shared/
 ├─ routePath.ts            # 宿主与远程共用的路径生成规则
-└─ styles/                 # 主题与全局样式
+└─ styles/                 # 主题与全局样式（含 antd-mobile.css 变量映射）
 
 modules/remote/src/
 ├─ RemoteWidget.tsx        # 暴露给宿主的组件
@@ -326,7 +379,7 @@ playwright.config.ts       # E2E 配置
 
 ---
 
-## 9. 常见问题
+## 10. 常见问题
 
 | 现象 | 处理 |
 | --- | --- |

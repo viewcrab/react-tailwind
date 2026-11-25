@@ -64,6 +64,7 @@ npm run dev      # http://localhost:5173
 │  │  │  ├─ index.page.tsx           # /company
 │  │  │  └─ [id]/index.page.tsx      # /company/:id
 │  │  ├─ remote/_.page.tsx           # /remote/* 宿主容器（挂载远程路由）
+│  │  ├─ mobile/index.page.tsx       # /mobile（antd-mobile 示例）
 │  │  └─ new/list/[id].page.tsx      # /new/list/:id
 │  ├─ router/
 │  │  ├─ autoRoutes.ts      # 扫描 pages 自动生成路由（复用 shared/routePath）
@@ -73,14 +74,9 @@ npm run dev      # http://localhost:5173
 │  │  ├─ hooks.ts           # useAppDispatch / useAppSelector
 │  │  └─ slices/
 │  │     └─ userSlice.ts    # 用户信息 slice
-│  ├─ styles/
-│  │  ├─ tokens.css         # ★ 设计令牌：所有公用 CSS 变量
-│  │  ├─ tailwind-theme.css # 令牌 → Tailwind 工具类映射（@theme inline）
-│  │  ├─ base.css           # 基础重置与全局元素样式（@layer base）
-│  │  ├─ components.css     # 布局与通用组件样式（@layer components）
-│  │  └─ global.css         # 汇总入口，main.tsx 中引入
 │  ├─ theme/
-│  │  └─ theme.ts           # 深浅色主题切换（localStorage 持久化）
+│  │  ├─ theme.ts           # 深浅色主题切换（localStorage 持久化）
+│  │  └─ antdMobile.ts      # antd-mobile 全局样式 + CSS 变量映射 + React 19 兼容
 │  ├─ test/
 │  │  └─ setup.ts           # 测试环境初始化（jest-dom、matchMedia 桩）
 │  ├─ main.tsx              # 应用入口
@@ -103,7 +99,14 @@ npm run dev      # http://localhost:5173
 │        ├─ pages/          # 约定式路由页面（*.page.tsx）
 │        └─ router/         # 自动路由与 createBrowserRouter
 ├─ shared/
-│  └─ routePath.ts          # 宿主与远程共用的路由路径生成规则
+│  ├─ routePath.ts          # 宿主与远程共用的路由路径生成规则
+│  └─ styles/               # ★ 设计令牌与全局样式
+│     ├─ tokens.css         # 所有公用 CSS 变量（浅色/深色）
+│     ├─ tailwind-theme.css # 令牌 → Tailwind 工具类映射（@theme inline）
+│     ├─ antd-mobile.css    # 令牌 → antd-mobile --adm-* 变量映射
+│     ├─ base.css           # 基础重置（@layer base）
+│     ├─ components.css     # 布局与通用组件样式（@layer components）
+│     └─ global.css         # 汇总入口，main.tsx 中引入
 ├─ vite-plugins/
 │  └─ eslintConsole.ts      # 开发时 ESLint 结果输出到终端 + 浏览器控制台
 ├─ vite.config.ts           # 宿主 Vite 配置（@ → src 别名、MF host）
@@ -415,6 +418,35 @@ dispatch(clearUser())
 <div className="bg-surface dark:bg-surface-muted">...</div>
 ```
 
+## Ant Design Mobile
+
+移动端组件库 **antd-mobile 5.43.0**，主题与项目 CSS 变量合并（PC 端 Ant Design 未引入）。
+
+| 文件 | 作用 |
+| --- | --- |
+| [src/theme/antdMobile.ts](src/theme/antdMobile.ts) | 引入组件库 `global.css`、项目变量映射，并用 `unstableSetRender` 适配 React 19 的 Toast/Modal 等命令式组件 |
+| [shared/styles/antd-mobile.css](shared/styles/antd-mobile.css) | 把 `--adm-*` 变量绑定到站点 `--color-*` / `--radius-*` / `--font-sans`；用 `html:root` 提高优先级，并还原被 antd-mobile 覆盖的 html/body 基础样式 |
+| [src/pages/mobile/index.page.tsx](src/pages/mobile/index.page.tsx) | 示例页，访问 `/mobile`（顶部导航「移动端」） |
+
+使用方式：在用到 antd-mobile 的页面中引入主题入口，之后直接使用组件：
+
+```tsx
+import { Button, Toast } from 'antd-mobile'
+
+import '@/theme/antdMobile'
+
+<Button color="primary" onClick={() => Toast.show('操作成功')}>
+  主要按钮
+</Button>
+```
+
+说明：
+
+- 只在需要的页面引入 `@/theme/antdMobile`，避免向所有页面注入移动端样式；
+- 主题变量映射使用 `var(--color-*)`，浅色 / 深色切换自动跟随，无需 `ConfigProvider`；
+- 修改 `shared/styles/tokens.css` 即可同步 antd-mobile 的主色、背景、文字、边框、圆角；
+- antd-mobile v5 官方支持到 React 18，React 19 下需通过 `unstableSetRender` 适配，项目已在主题入口中处理。
+
 ## 路径别名
 
 `@` 指向 `src`，已在 `vite.config.ts` 与 `tsconfig.app.json` 中同步配置：
@@ -514,6 +546,7 @@ npm run test:e2e:ui   # 打开 Playwright UI 调试
 | [e2e/keep-alive.spec.ts](e2e/keep-alive.spec.ts) | 切换路由后首页组件状态保持（KeepAlive） |
 | [e2e/federation.spec.ts](e2e/federation.spec.ts) | 宿主加载远程组件、内嵌远程路由 `/remote/*` 的 Link 跳转、状态保留与远程 404 |
 | [e2e/remote-app.spec.ts](e2e/remote-app.spec.ts) | 远程应用独立路由、`Link` / `NavLink` 跳转、KeepAlive 状态保留与动态路由 |
+| [e2e/antd-mobile.spec.ts](e2e/antd-mobile.spec.ts) | antd-mobile 主色/卡片背景与站点主题联动、Toast |
 
 > E2E 依赖 Node 20+，运行前先 `nvm use 24.12.0`。若机器没有安装 Chrome，可执行 `npx playwright install chromium` 并去掉配置中的 `channel`。
 
