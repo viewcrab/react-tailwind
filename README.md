@@ -1,6 +1,6 @@
 # React + Vite + TypeScript Starter
 
-基于 Vite 7 + React 19 + TypeScript 的前端项目模板，已配置路由、Redux Toolkit 状态管理、Tailwind CSS、ESLint 和一套基于 CSS 变量的主题系统。
+基于 Vite 8 + React 19 + TypeScript 的前端项目模板，已配置路由、Redux Toolkit 状态管理、Tailwind CSS、ESLint 和一套基于 CSS 变量的主题系统。
 
 ## 环境要求
 

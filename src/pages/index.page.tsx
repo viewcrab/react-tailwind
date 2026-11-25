@@ -112,7 +112,7 @@ export default function HomePage() {
   return (
     <div className="page container" ref={root}>
       <section className="hero">
-        <span className="badge">Vite 7 · React 19 · TypeScript</span>
+        <span className="badge">Vite 8 · React 19 · TypeScript</span>
         <h1>从一个干净、可用的起点开始</h1>
         <p className="hero__desc">
           路由、TypeScript、ESLint 与一套基于 CSS 变量的主题系统已经配置完成，
