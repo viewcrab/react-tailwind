@@ -42,6 +42,24 @@ test('宿主内嵌远程路由，Link 跳转自动带 /remote 前缀', async ({ 
   await expect(page).toHaveURL(/\/remote\/about$/)
 })
 
+test('宿主内嵌远程路由切换后状态保留（宿主 KeepAlive）', async ({ page }) => {
+  await page.goto('/remote')
+
+  await page.getByRole('button', { name: /点击次数：0/ }).click()
+  await expect(
+    page.getByRole('button', { name: /点击次数：1/ }),
+  ).toBeVisible()
+
+  await page.getByRole('link', { name: '远程关于' }).click()
+  await expect(page).toHaveURL(/\/remote\/about$/)
+
+  await page.getByRole('link', { name: '远程首页' }).click()
+  await expect(page).toHaveURL(/\/remote$/)
+  await expect(
+    page.getByRole('button', { name: /点击次数：1/ }),
+  ).toBeVisible()
+})
+
 test('宿主内嵌的远程路由未匹配时显示远程 404', async ({ page }) => {
   await page.goto('/remote/not-exist')
 

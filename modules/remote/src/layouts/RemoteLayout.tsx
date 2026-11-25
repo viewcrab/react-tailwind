@@ -1,6 +1,6 @@
 import { Suspense, type CSSProperties } from 'react'
-import { Outlet } from 'react-router-dom'
 
+import KeepAliveOutlet from '../components/KeepAliveOutlet'
 import RemoteLoading from '../components/RemoteLoading'
 import { RemoteNavLink } from '../remote-base'
 
@@ -76,7 +76,7 @@ export default function RemoteLayout() {
         }}
       >
         <Suspense fallback={<RemoteLoading />}>
-          <Outlet />
+          <KeepAliveOutlet />
         </Suspense>
       </main>
     </div>

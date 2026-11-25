@@ -28,6 +28,25 @@ test('远程应用独立路由与导航', async ({ page }) => {
   await expect(page).toHaveURL(/\/about$/)
 })
 
+test('远程应用切换路由后组件状态保留', async ({ page }) => {
+  await page.goto(`${REMOTE_URL}/`)
+
+  await page.getByRole('button', { name: /点击次数：0/ }).click()
+  await expect(
+    page.getByRole('button', { name: /点击次数：1/ }),
+  ).toBeVisible()
+
+  await page.getByRole('link', { name: '查看路由说明' }).click()
+  await expect(
+    page.getByRole('heading', { name: '关于远程路由' }),
+  ).toBeVisible()
+
+  await page.getByRole('link', { name: '返回远程首页' }).click()
+  await expect(
+    page.getByRole('button', { name: /点击次数：1/ }),
+  ).toBeVisible()
+})
+
 test('远程动态路由可直接访问', async ({ page }) => {
   await page.goto(`${REMOTE_URL}/list/42`)
 

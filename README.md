@@ -92,7 +92,7 @@ npm run dev      # 启动开发服务器，默认 http://localhost:5173
 │        ├─ RemoteWidget.tsx # 对外暴露给宿主的组件
 │        ├─ RemoteRoutes.tsx # 对外暴露的路由集合（嵌入宿主 /remote/*）
 │        ├─ remote-base.tsx  # basePath 上下文与 RemoteLink / RemoteNavLink
-│        ├─ components/     # 加载占位、404
+│        ├─ components/     # 加载占位、404、KeepAliveOutlet
 │        ├─ layouts/        # 远程应用布局与导航
 │        ├─ pages/          # 约定式路由页面（*.page.tsx）
 │        └─ router/         # 自动路由与 createBrowserRouter
@@ -219,6 +219,7 @@ remoteApp 也可以独立访问（<http://127.0.0.1:5001/>），内部使用与�
 - 现有页面：`/`、`/about`、`/list/:id`，新增页面只需在 `modules/remote/src/pages` 下新建 `*.page.tsx`；
 - 页面内使用 `RemoteLink` / `RemoteNavLink` 做路由跳转（见 [remote-base.tsx](modules/remote/src/remote-base.tsx)），会自动拼接当前挂载前缀；
 - 布局与导航：[modules/remote/src/layouts/RemoteLayout.tsx](modules/remote/src/layouts/RemoteLayout.tsx)（顶部使用 `NavLink` 高亮当前路由）；
+- 远程独立运行时启用了 KeepAlive：[modules/remote/src/components/KeepAliveOutlet.tsx](modules/remote/src/components/KeepAliveOutlet.tsx) 与宿主实现一致，按 `pathname` 缓存最多 10 个页面，切换路由后组件状态不丢失；
 - 入口路由：[modules/remote/src/router/index.tsx](modules/remote/src/router/index.tsx)。
 
 ### 嵌入宿主的远程路由
@@ -242,7 +243,8 @@ const RemoteRoutes = lazy(() => import('remoteApp/RemoteRoutes'))
 - 远程页面里的 `RemoteLink` 会根据 `basePath` 自动生成 `/remote/about`、`/remote/list/1` 等地址，独立运行时（如 5001）则生成 `/about`、`/list/1`；
 - `react-router-dom` 在两端都配置为 shared singleton，保证宿主与远程使用同一个 Router 上下文；
 - 远程页面的自动路由使用 `React.lazy` 包装（`useRoutes` 不处理 `RouteObject.lazy`），独立运行和嵌入宿主都支持按需加载；
-- 宿主顶部「远程组件」进入 `/remote`，页面内提供「远程首页 / 远程关于 / 远程列表」子导航；未匹配的 `/remote/*` 会显示远程的 404。
+- 宿主顶部「远程组件」进入 `/remote`，页面内提供「远程首页 / 远程关于 / 远程列表」子导航；未匹配的 `/remote/*` 会显示远程的 404；
+- 嵌入宿主时由宿主的 KeepAliveOutlet 负责缓存，远程侧不重复包装；切换远程子路由再返回时，页面状态同样保留（E2E 已覆盖）。
 
 > 远程应用未启动时，宿主 `/remote` 会通过 ErrorBoundary 显示提示，而不会白屏。
 
@@ -503,8 +505,8 @@ npm run test:e2e:ui   # 打开 Playwright UI 调试
 | [e2e/navigation.spec.ts](e2e/navigation.spec.ts) | 首页 / 关于页 / 公司页导航、动态路由 `/company/42` 与 `/new/list/9`、404 页面 |
 | [e2e/theme.spec.ts](e2e/theme.spec.ts) | 深浅色主题切换，以及刷新后从 localStorage 恢复 |
 | [e2e/keep-alive.spec.ts](e2e/keep-alive.spec.ts) | 切换路由后首页组件状态保持（KeepAlive） |
-| [e2e/federation.spec.ts](e2e/federation.spec.ts) | 宿主加载远程组件、内嵌远程路由 `/remote/*` 的 Link 跳转与远程 404 |
-| [e2e/remote-app.spec.ts](e2e/remote-app.spec.ts) | 远程应用独立路由、`Link` / `NavLink` 跳转与动态路由 |
+| [e2e/federation.spec.ts](e2e/federation.spec.ts) | 宿主加载远程组件、内嵌远程路由 `/remote/*` 的 Link 跳转、状态保留与远程 404 |
+| [e2e/remote-app.spec.ts](e2e/remote-app.spec.ts) | 远程应用独立路由、`Link` / `NavLink` 跳转、KeepAlive 状态保留与动态路由 |
 
 > E2E 依赖 Node 20+，运行前先 `nvm use 24.12.0`。若机器没有安装 Chrome，可执行 `npx playwright install chromium` 并去掉配置中的 `channel`。
 
