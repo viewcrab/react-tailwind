@@ -1,3 +1,4 @@
+import { buttonDefinition } from './nodes/button'
 import { flexDefinition } from './nodes/flex'
 import { inputDefinition } from './nodes/input'
 import { rootDefinition } from './nodes/root'
@@ -47,6 +48,7 @@ export const defaultRegistry = createLayoutRegistry([
   defineNode(rootDefinition),
   defineNode(flexDefinition),
   defineNode(inputDefinition),
+  defineNode(buttonDefinition),
 ])
 
 function pickRootDefinition(

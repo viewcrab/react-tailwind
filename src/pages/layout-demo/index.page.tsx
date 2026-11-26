@@ -91,7 +91,7 @@ export default function LayoutDemoPage() {
       <span className="badge">Layout Panel</span>
       <h1 className="section__title">自定义布局面板</h1>
       <p className="section__desc">
-        悬浮任意组件框，右上角会出现工具条：齿轮编辑属性，眼睛预览，加号添加子节点，
+        点击组件选中后，右上角出现工具条：齿轮编辑属性，眼睛预览，加号添加子节点，
         拖动手柄可排序或移入其他容器。根布局可定义参数、变量和 HTTP 接口，
         子组件可在「交互」中绑定点击触发；文字与接口支持 {'{{变量}}'} 插值。
         布局默认保存到 localStorage，刷新后自动恢复。

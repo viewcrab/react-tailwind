@@ -156,7 +156,7 @@ export default function LayoutNodeView({
           node={node}
           definition={definition}
           isRoot={isRoot}
-          visible={hovered || selected || dragging || editingId === node.id}
+          visible={selected || dragging || editingId === node.id}
           canHaveChildren={definition.canHaveChildren}
           childTypes={childTypes}
           onOpenSettings={onOpenSettings}

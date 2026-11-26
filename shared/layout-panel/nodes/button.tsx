@@ -1,0 +1,172 @@
+import { Button, Input, Select, Space, Typography } from 'antd'
+import { useState } from 'react'
+import type { MouseEvent } from 'react'
+
+import { Field, getFieldPopupContainer } from '../components/Fields'
+import { interpolate } from '../expression'
+import type { VariableScope } from '../expression'
+import { toApiNames } from '../normalize'
+import type {
+  ButtonProps,
+  ButtonType,
+  LayoutNode,
+  LayoutNodeDefinition,
+  SettingsProps,
+  TriggerApisHandler,
+} from '../types'
+
+const BUTTON_TYPE_OPTIONS: { label: string; value: ButtonType }[] = [
+  { label: '主要 primary', value: 'primary' },
+  { label: '默认 default', value: 'default' },
+  { label: '虚线 dashed', value: 'dashed' },
+  { label: '链接 link', value: 'link' },
+  { label: '文字 text', value: 'text' },
+]
+
+const defaultProps: ButtonProps = {
+  text: '按钮',
+  buttonType: 'primary',
+}
+
+function isButtonType(value: unknown): value is ButtonType {
+  return (
+    value === 'primary' ||
+    value === 'default' ||
+    value === 'dashed' ||
+    value === 'link' ||
+    value === 'text'
+  )
+}
+
+function ButtonNode({
+  node,
+  scope,
+  onTriggerApis,
+}: {
+  node: LayoutNode<ButtonProps>
+  scope?: VariableScope
+  onTriggerApis?: TriggerApisHandler
+}) {
+  const { text, buttonType = 'primary' } = node.props
+  const apiNames = toApiNames(node.props.onClickApis)
+  const [loading, setLoading] = useState(false)
+  const label = interpolate(typeof text === 'string' ? text : '', scope)
+
+  const handleClick = (event: MouseEvent<HTMLElement>) => {
+    // 避免冒泡到预览层的父节点点击绑定
+    event.stopPropagation()
+    if (!onTriggerApis || apiNames.length === 0) {
+      return
+    }
+
+    setLoading(true)
+    const result = onTriggerApis(apiNames)
+    void Promise.resolve(result).finally(() => {
+      setLoading(false)
+    })
+  }
+
+  return (
+    <Button
+      type={buttonType}
+      loading={loading}
+      autoInsertSpace={false}
+      onClick={handleClick}
+    >
+      {label}
+    </Button>
+  )
+}
+
+function ButtonSettings({
+  node,
+  onChange,
+  apis = [],
+}: SettingsProps<ButtonProps>) {
+  const { text, buttonType, onClickApis } = node.props
+
+  return (
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <Field title="按钮文字">
+        <Input
+          value={text ?? ''}
+          placeholder="按钮"
+          onChange={(event) => {
+            onChange({ text: event.target.value })
+          }}
+        />
+      </Field>
+
+      <Typography.Text type="secondary">
+        文字支持 {'{{变量}}'} 插值。
+      </Typography.Text>
+
+      <Field title="按钮类型">
+        <Select<ButtonType>
+          value={buttonType ?? 'primary'}
+          options={BUTTON_TYPE_OPTIONS}
+          style={{ width: '100%' }}
+          getPopupContainer={getFieldPopupContainer}
+          onChange={(value) => {
+            onChange({ buttonType: value })
+          }}
+        />
+      </Field>
+
+      <Field title="点击调用接口">
+        <Select<string[]>
+          mode="multiple"
+          allowClear
+          maxTagCount="responsive"
+          disabled={apis.length === 0}
+          placeholder={apis.length > 0 ? '不触发' : '根布局未定义接口'}
+          value={onClickApis ?? []}
+          options={apis
+            .filter((api) => api.name.length > 0)
+            .map((api) => ({
+              label: `${api.name}（${api.method}）`,
+              value: api.name,
+            }))}
+          popupMatchSelectWidth={false}
+          style={{ width: '100%' }}
+          getPopupContainer={getFieldPopupContainer}
+          onChange={(value) => {
+            onChange({
+              onClickApis: value.length > 0 ? value : undefined,
+            })
+          }}
+        />
+      </Field>
+
+      <Typography.Text type="secondary">
+        可多选；预览中点击按钮时依次调用，所有请求结束前按钮显示 loading。
+      </Typography.Text>
+    </Space>
+  )
+}
+
+export const buttonDefinition: LayoutNodeDefinition<ButtonProps> = {
+  type: 'button',
+  label: '按钮',
+  canHaveChildren: false,
+  // 按钮自身处理点击与 loading，预览层不再重复绑定点击
+  clickBinding: false,
+  defaultProps,
+  style: () => ({
+    display: 'inline-flex',
+    minWidth: 0,
+    flex: '0 0 auto',
+  }),
+  render: ({ node, scope, onTriggerApis }) => (
+    <ButtonNode node={node} scope={scope} onTriggerApis={onTriggerApis} />
+  ),
+  Settings: ButtonSettings,
+  normalizeProps: (raw) => {
+    const onClickApis = toApiNames(raw.onClickApis)
+    return {
+      text: typeof raw.text === 'string' ? raw.text : '按钮',
+      buttonType: isButtonType(raw.buttonType) ? raw.buttonType : 'primary',
+      onClickApis: onClickApis.length > 0 ? onClickApis : undefined,
+    }
+  },
+}

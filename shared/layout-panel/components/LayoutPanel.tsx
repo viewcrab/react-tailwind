@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, DragEvent, MouseEvent } from 'react'
+import { createPortal } from 'react-dom'
 
 import type { ApiExecutor } from '../api'
 import { DEFAULT_STORAGE_KEY, loadLayout, saveLayout } from '../persistence'
@@ -13,6 +14,7 @@ import { buildScope, getRootApis, getRootConfig } from '../rootConfig'
 import {
   duplicateNode,
   findNode,
+  findPath,
   insertChild,
   isDescendant,
   moveNode,
@@ -83,6 +85,12 @@ export default function LayoutPanel({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [previewId, setPreviewId] = useState<string | null>(null)
+  /** 右键菜单：位置 + 从根到当前节点的层级路径 */
+  const [contextMenu, setContextMenu] = useState<{
+    x: number
+    y: number
+    ids: string[]
+  } | null>(null)
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null)
 
@@ -337,6 +345,62 @@ export default function LayoutPanel({
     setSelectedId(element?.dataset.nodeId ?? null)
   }
 
+  /** 右键：计算从根到当前节点的层级路径并定位菜单 */
+  const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
+    if (readOnly) {
+      return
+    }
+    const target = event.target
+    if (!(target instanceof Element)) {
+      return
+    }
+    const element = target.closest<HTMLElement>('[data-node-id]')
+    const id = element?.dataset.nodeId
+    const ids = id ? findPath(root, id).map((node) => node.id) : []
+    if (ids.length === 0) {
+      setContextMenu(null)
+      return
+    }
+
+    event.preventDefault()
+    const maxX = window.innerWidth - 180
+    const maxY = window.innerHeight - (ids.length * 36 + 16)
+    setContextMenu({
+      x: Math.max(8, Math.min(event.clientX, maxX)),
+      y: Math.max(8, Math.min(event.clientY, maxY)),
+      ids,
+    })
+  }
+
+  // 菜单打开后：点击外部 / Esc / 滚动 / 缩放时关闭
+  useEffect(() => {
+    if (!contextMenu) {
+      return
+    }
+    const close = () => {
+      setContextMenu(null)
+    }
+    const onMouseDown = (event: globalThis.MouseEvent) => {
+      // 只处理左键点击外部；右键用于打开/切换层级菜单
+      if (event.button === 0) {
+        close()
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        close()
+      }
+    }
+
+    window.addEventListener('mousedown', onMouseDown)
+    window.addEventListener('keydown', onKeyDown)
+
+    return () => {
+      window.removeEventListener('mousedown', onMouseDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [contextMenu])
+
   // 抽屉 / 预览状态派生自当前树：节点被删除或替换后自动关闭
   const editingNode = editingId ? findNode(root, editingId) : null
   const editingDefinition = editingNode
@@ -354,6 +418,7 @@ export default function LayoutPanel({
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
+      onContextMenu={handleContextMenu}
     >
       <LayoutNodeView
         node={root}
@@ -402,6 +467,50 @@ export default function LayoutPanel({
           setPreviewId(null)
         }}
       />
+
+      {contextMenu && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              className="lnp-context-menu"
+              role="menu"
+              aria-label="组件层级"
+              style={{ left: contextMenu.x, top: contextMenu.y }}
+              onMouseDown={(event) => {
+                // 避免触发 window 上的“点击外部关闭”
+                event.stopPropagation()
+              }}
+              onClick={(event) => {
+                // 阻止冒泡到面板的 onClick（否则会把选中清空）
+                event.stopPropagation()
+              }}
+              onContextMenu={(event) => {
+                event.preventDefault()
+              }}
+            >
+              {contextMenu.ids.map((id, index) => {
+                const node = findNode(root, id)
+                const definition = node ? registry.get(node.type) : undefined
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="menuitem"
+                    className="lnp-context-menu__item"
+                    style={{ paddingInlineStart: 10 + index * 12 }}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setSelectedId(id)
+                      setContextMenu(null)
+                    }}
+                  >
+                    {definition?.label ?? node?.type ?? '未知组件'}
+                  </button>
+                )
+              })}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   )
 }

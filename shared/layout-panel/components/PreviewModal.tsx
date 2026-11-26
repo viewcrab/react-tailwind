@@ -87,9 +87,9 @@ export default function PreviewModal({
     setRuntimeScope((current) => ({ ...current, [name]: value }))
   }
 
-  const handleTrigger = (names: string[]) => {
+  const handleTrigger = (names: string[], scopePatch?: VariableScope) => {
     if (names.length === 0) {
-      return
+      return Promise.resolve()
     }
 
     setStatus({
@@ -97,15 +97,18 @@ export default function PreviewModal({
       message: `正在调用接口：${names.join('、')}…`,
     })
 
+    const effectiveScope = scopePatch
+      ? { ...runtimeScope, ...scopePatch }
+      : runtimeScope
     const apis = getRootApis(root)
-    void Promise.allSettled(
+    return Promise.allSettled(
       names.map((name) =>
         triggerRootApi(
           root,
           name,
           runtimeParams,
           executor,
-          runtimeScope,
+          effectiveScope,
         ),
       ),
     ).then((results) => {

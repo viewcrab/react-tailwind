@@ -14,6 +14,7 @@ export {
 } from './registry'
 export type { LayoutRegistry } from './registry'
 
+export { buttonDefinition } from './nodes/button'
 export { flexDefinition } from './nodes/flex'
 export { inputDefinition } from './nodes/input'
 export { rootDefinition } from './nodes/root'
@@ -42,6 +43,7 @@ export {
   duplicateNode,
   findNode,
   findParent,
+  findPath,
   insertChild,
   isDescendant,
   moveNode,
@@ -54,6 +56,8 @@ export {
 export type {
   ApiDefinition,
   ApiMethod,
+  ButtonProps,
+  ButtonType,
   DropPosition,
   DropTarget,
   FlexAlign,
@@ -70,4 +74,5 @@ export type {
   RootProps,
   SchemaField,
   SettingsProps,
+  TriggerApisHandler,
 } from './types'

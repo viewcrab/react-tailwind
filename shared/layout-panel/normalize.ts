@@ -20,6 +20,16 @@ export function toOptionalString(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
+/** 过滤出合法的接口名称列表 */
+export function toApiNames(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+  return value.filter(
+    (item): item is string => typeof item === 'string' && item.length > 0,
+  )
+}
+
 export function isFlexDirection(value: unknown): value is FlexDirection {
   return value === 'row' || value === 'column' || value === 'none'
 }

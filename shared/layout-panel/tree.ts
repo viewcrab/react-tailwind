@@ -45,6 +45,20 @@ export function findNode(root: LayoutNode, id: string): LayoutNode | null {
   return null
 }
 
+/** 返回从根节点到目标节点的路径（含两端）；未命中返回空数组 */
+export function findPath(root: LayoutNode, id: string): LayoutNode[] {
+  if (root.id === id) {
+    return [root]
+  }
+  for (const child of root.children) {
+    const path = findPath(child, id)
+    if (path.length > 0) {
+      return [root, ...path]
+    }
+  }
+  return []
+}
+
 /** 查找节点的父节点与在兄弟中的下标（根节点返回 null） */
 export function findParent(
   root: LayoutNode,

@@ -95,8 +95,15 @@ function renderPanel(
   )
 }
 
+/** 模拟鼠标移入，只触发 hover 态 */
 function hover(element: HTMLElement) {
   fireEvent.mouseMove(element)
+}
+
+/** 选中节点（hover + 点击），工具条只在选中后显示 */
+function activateNode(element: HTMLElement) {
+  hover(element)
+  fireEvent.click(element)
 }
 
 beforeEach(() => {
@@ -111,13 +118,34 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     expect(nodeEl(container, 'root').style.flexDirection).toBe('row')
   })
 
-  it('悬浮显示工具条，点击齿轮打开属性抽屉并实时生效', async () => {
+  it('右键显示组件层级，点击某一层可选中该节点', async () => {
+    const { container } = renderPanel()
+    const left = nodeEl(container, 'left')
+    const leftB = nodeEl(container, 'left-b')
+
+    fireEvent.contextMenu(leftB)
+    const items = await screen.findAllByRole('menuitem')
+    expect(items).toHaveLength(3)
+
+    // 顺序：根 → left → left-b，点击第二项选中 left
+    fireEvent.click(items[1])
+    await waitFor(() => {
+      expect(left).toHaveAttribute('data-selected', 'true')
+    })
+    expect(leftB).not.toHaveAttribute('data-selected')
+  })
+
+  it('悬浮不显示工具条，点击后显示并可打开属性抽屉', async () => {
     const onChange = vi.fn()
     const { container } = renderPanel({ onChange })
     const left = nodeEl(container, 'left')
 
     hover(left)
     expect(left).toHaveAttribute('data-hovered', 'true')
+    expect(toolbarOf(left)).not.toHaveAttribute('data-visible')
+
+    fireEvent.click(left)
+    expect(left).toHaveAttribute('data-selected', 'true')
     expect(toolbarOf(left)).toHaveAttribute('data-visible', 'true')
 
     fireEvent.click(within(toolbarOf(left)).getByLabelText('设置'))
@@ -139,7 +167,7 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     const { container } = renderPanel()
     const right = nodeEl(container, 'right')
 
-    hover(right)
+    activateNode(right)
     fireEvent.click(within(toolbarOf(right)).getByLabelText('设置'))
 
     const textarea = await screen.findByPlaceholderText('留空则不显示文字')
@@ -154,7 +182,7 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     const { container } = renderPanel()
     const left = nodeEl(container, 'left')
 
-    hover(left)
+    activateNode(left)
     fireEvent.click(within(toolbarOf(left)).getByLabelText('设置'))
     await screen.findByText('Flex 容器 属性')
 
@@ -191,7 +219,7 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     )
     const right = nodeEl(container, 'right')
 
-    hover(right)
+    activateNode(right)
     fireEvent.click(within(toolbarOf(right)).getByLabelText('预览'))
 
     expect(await screen.findByText('Flex 容器 预览')).toBeInTheDocument()
@@ -227,7 +255,7 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     )
     const rootEl = nodeEl(container, 'root')
 
-    hover(rootEl)
+    activateNode(rootEl)
     fireEvent.click(within(toolbarOf(rootEl)).getByLabelText('设置'))
     await screen.findByText('根布局 属性')
 
@@ -284,7 +312,7 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     expect(screen.getByText('你好')).toBeInTheDocument()
 
     const childEl = nodeEl(container, 'child')
-    hover(childEl)
+    activateNode(childEl)
     fireEvent.click(within(toolbarOf(childEl)).getByLabelText('预览'))
 
     const dialog = await screen.findByRole('dialog')
@@ -352,7 +380,7 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     )
 
     const childEl = nodeEl(container, 'child')
-    hover(childEl)
+    activateNode(childEl)
     fireEvent.click(within(toolbarOf(childEl)).getByLabelText('预览'))
 
     const dialog = await screen.findByRole('dialog')
@@ -413,7 +441,7 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     )
 
     const childEl = nodeEl(container, 'child')
-    hover(childEl)
+    activateNode(childEl)
     fireEvent.click(within(toolbarOf(childEl)).getByLabelText('预览'))
 
     const dialog = await screen.findByRole('dialog')
@@ -431,7 +459,7 @@ describe('LayoutPanel 渲染与属性编辑', () => {
   it('根节点没有拖动 / 更多操作，但可以添加子节点', () => {
     const { container } = renderPanel()
     const root = nodeEl(container, 'root')
-    hover(root)
+    activateNode(root)
     const toolbar = toolbarOf(root)
 
     expect(within(toolbar).queryByLabelText('更多操作')).toBeNull()
@@ -454,7 +482,7 @@ describe('节点操作', () => {
     const { container } = renderPanel({ onChange })
     const right = nodeEl(container, 'right')
 
-    hover(right)
+    activateNode(right)
     fireEvent.click(
       within(toolbarOf(right)).getByLabelText('添加子节点'),
     )
@@ -470,7 +498,7 @@ describe('节点操作', () => {
     const { container } = renderPanel()
     const right = nodeEl(container, 'right')
 
-    hover(right)
+    activateNode(right)
     fireEvent.click(
       within(toolbarOf(right)).getByLabelText('添加子节点'),
     )
@@ -487,7 +515,7 @@ describe('节点操作', () => {
     const left = nodeEl(container, 'left')
     const leftB = nodeEl(container, 'left-b')
 
-    hover(leftB)
+    activateNode(leftB)
     fireEvent.click(within(toolbarOf(leftB)).getByLabelText('更多操作'))
     fireEvent.click(await screen.findByText('上移'))
 
@@ -500,7 +528,7 @@ describe('节点操作', () => {
     const onChange = vi.fn()
     const { container } = renderPanel({ onChange })
 
-    hover(nodeEl(container, 'left'))
+    activateNode(nodeEl(container, 'left'))
     fireEvent.click(
       within(toolbarOf(nodeEl(container, 'left'))).getByLabelText('更多操作'),
     )
@@ -517,7 +545,7 @@ describe('节点操作', () => {
     const { container } = renderPanel({ onChange })
     const leftA = nodeEl(container, 'left-a')
 
-    hover(leftA)
+    activateNode(leftA)
     fireEvent.click(within(toolbarOf(leftA)).getByLabelText('删除'))
 
     expect(onChange).toHaveBeenCalledTimes(1)
@@ -532,7 +560,7 @@ describe('节点操作', () => {
     const { container } = renderPanel({ onChange })
     const left = nodeEl(container, 'left')
 
-    hover(left)
+    activateNode(left)
     fireEvent.click(within(toolbarOf(left)).getByLabelText('删除'))
 
     expect(await screen.findByText('删除该组件？')).toBeInTheDocument()
@@ -550,7 +578,7 @@ describe('节点操作', () => {
     const { container } = renderPanel({ onChange })
     const left = nodeEl(container, 'left')
 
-    hover(left)
+    activateNode(left)
     fireEvent.click(within(toolbarOf(left)).getByLabelText('删除'))
     fireEvent.click(await screen.findByRole('button', { name: '确认删除' }))
 
@@ -615,6 +643,88 @@ describe('输入框组件', () => {
     ).toBe('hello')
   })
 
+  it('内容变化时去除前后空格并依次调用多个接口', async () => {
+    const executor = vi.fn(async (request) => ({ url: request.url }))
+    const root: LayoutNode = {
+      id: 'root',
+      type: 'root',
+      props: {
+        direction: 'column',
+        gap: 8,
+        params: [{ key: 'keyword', value: '' }],
+        variables: [],
+        apis: [
+          {
+            id: 'search',
+            name: 'search',
+            method: 'GET',
+            url: '/api/search',
+            params: [{ key: 'q', value: '{{keyword}}' }],
+          },
+          {
+            id: 'audit',
+            name: 'audit',
+            method: 'POST',
+            url: '/api/audit',
+            params: [],
+          },
+        ],
+      },
+      children: [
+        {
+          id: 'input',
+          type: 'input',
+          props: {
+            binding: 'keyword',
+            onChangeApis: ['search', 'audit'],
+          },
+          children: [],
+        },
+      ],
+    }
+
+    const { container } = render(
+      <LayoutPanel
+        defaultValue={root}
+        storageKey={false}
+        apiExecutor={executor}
+      />,
+    )
+    const rootEl = nodeEl(container, 'root')
+    activateNode(rootEl)
+    fireEvent.click(within(toolbarOf(rootEl)).getByLabelText('预览'))
+
+    const dialog = await screen.findByRole('dialog')
+    const input = dialog.querySelector<HTMLInputElement>('.lnp-input')
+    expect(input).not.toBeNull()
+
+    // 只触发 change，不 blur；等待 300ms 防抖
+    fireEvent.change(input as HTMLInputElement, {
+      target: { value: '  abc  ' },
+    })
+
+    await waitFor(
+      () => {
+        expect(executor).toHaveBeenCalledTimes(2)
+      },
+      { timeout: 2000 },
+    )
+
+    const searchCall = executor.mock.calls.find(
+      ([request]) => request.url === '/api/search',
+    )
+    expect(searchCall?.[0]).toEqual({
+      method: 'GET',
+      url: '/api/search',
+      params: { q: 'abc' },
+      data: undefined,
+    })
+    expect(executor.mock.calls.map(([request]) => request.url)).toContain(
+      '/api/audit',
+    )
+    expect((input as HTMLInputElement).value).toBe('abc')
+  })
+
   it('预览中输入框写回参数并驱动文字更新', async () => {
     const root = createInputRoot()
     root.children.push({
@@ -634,7 +744,7 @@ describe('输入框组件', () => {
     )
     const rootEl = nodeEl(container, 'root')
 
-    hover(rootEl)
+    activateNode(rootEl)
     fireEvent.click(within(toolbarOf(rootEl)).getByLabelText('预览'))
 
     const dialog = await screen.findByRole('dialog')
@@ -652,6 +762,89 @@ describe('输入框组件', () => {
   })
 })
 
+describe('按钮组件', () => {
+  it('通过添加菜单创建按钮组件', async () => {
+    const { container } = renderPanel()
+    const right = nodeEl(container, 'right')
+
+    activateNode(right)
+    fireEvent.click(
+      within(toolbarOf(right)).getByLabelText('添加子节点'),
+    )
+    fireEvent.click(await screen.findByText('按钮'))
+
+    const button = container.querySelector('.ant-btn')
+    expect(button).not.toBeNull()
+    expect(button?.textContent).toBe('按钮')
+  })
+
+  it('点击调用多个接口，请求期间显示 loading', async () => {
+    let resolveRequests: () => void = () => {}
+    const pending = new Promise<void>((resolve) => {
+      resolveRequests = resolve
+    })
+    const executor = vi.fn(async () => {
+      await pending
+      return { ok: true }
+    })
+
+    const root: LayoutNode = {
+      id: 'root',
+      type: 'root',
+      props: {
+        direction: 'column',
+        gap: 8,
+        params: [],
+        variables: [{ key: 'title', value: '提交' }],
+        apis: [
+          { id: 'a', name: 'a', method: 'GET', url: '/api/a', params: [] },
+          { id: 'b', name: 'b', method: 'POST', url: '/api/b', params: [] },
+        ],
+      },
+      children: [
+        {
+          id: 'button',
+          type: 'button',
+          props: {
+            text: '{{title}}',
+            buttonType: 'primary',
+            onClickApis: ['a', 'b'],
+          },
+          children: [],
+        },
+      ],
+    }
+
+    const { container } = render(
+      <LayoutPanel
+        defaultValue={root}
+        storageKey={false}
+        apiExecutor={executor}
+      />,
+    )
+    const rootEl = nodeEl(container, 'root')
+    activateNode(rootEl)
+    fireEvent.click(within(toolbarOf(rootEl)).getByLabelText('预览'))
+
+    const dialog = await screen.findByRole('dialog')
+    const button = await within(dialog).findByRole('button', {
+      name: '提交',
+    })
+
+    fireEvent.click(button)
+    await waitFor(() => {
+      expect(executor).toHaveBeenCalledTimes(2)
+    })
+
+    expect(button).toHaveClass('ant-btn-loading')
+
+    resolveRequests()
+    await waitFor(() => {
+      expect(button).not.toHaveClass('ant-btn-loading')
+    })
+  })
+})
+
 describe('拖拽', () => {
   it('把节点拖入另一个容器', async () => {
     const onChange = vi.fn()
@@ -659,7 +852,7 @@ describe('拖拽', () => {
     const leftB = nodeEl(container, 'left-b')
     const right = nodeEl(container, 'right')
 
-    hover(leftB)
+    activateNode(leftB)
     const dataTransfer = createDataTransfer()
     fireEvent.dragStart(
       within(toolbarOf(leftB)).getByLabelText('拖动排序'),
@@ -686,7 +879,7 @@ describe('持久化', () => {
       <LayoutPanel defaultValue={makeTree()} storageKey="layout-panel:test" />,
     )
     const right = nodeEl(first.container, 'right')
-    hover(right)
+    activateNode(right)
     fireEvent.click(
       within(toolbarOf(right)).getByLabelText('添加子节点'),
     )

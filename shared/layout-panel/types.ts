@@ -18,6 +18,12 @@ export interface LayoutNode<P extends object = LayoutNodeProps> {
   children: LayoutNode[]
 }
 
+/** 运行时触发根接口（点击 / 输入变化）；返回 Promise 时调用方可等待完成 */
+export type TriggerApisHandler = (
+  names: string[],
+  scopePatch?: VariableScope,
+) => Promise<unknown> | void
+
 /** 渲染节点时的通用上下文 */
 export interface LayoutNodeContext {
   isRoot: boolean
@@ -36,6 +42,8 @@ export interface LayoutNodeRenderContext<P extends object>
   preview?: boolean
   /** 输入类组件写回根参数：name 为参数名，value 为已处理的值 */
   onParamChange?: (name: string, value: string) => void
+  /** 运行时依次调用根接口；scopePatch 用于覆盖本次请求使用的参数 */
+  onTriggerApis?: TriggerApisHandler
 }
 
 /** 属性表单收到的上下文 */
@@ -74,6 +82,11 @@ export interface LayoutNodeDefinition<P extends object = LayoutNodeProps> {
   normalizeProps?: (raw: Record<string, unknown>) => P
   /** 拖拽落点计算使用的方向（默认 vertical） */
   dropOrientation?: (node: LayoutNode<P>) => 'horizontal' | 'vertical'
+  /**
+   * 是否由预览层统一处理 onClickApis 点击绑定（默认 true）。
+   * 组件自身处理点击时（如 button）设为 false，避免重复触发。
+   */
+  clickBinding?: boolean
 }
 
 /* ---------- flex 组件 ---------- */
@@ -136,6 +149,20 @@ export type InputProps = {
   inputType?: InputType
   /** 宽度（px），不设置时撑满可用空间 */
   width?: number
+  /** 内容变化时依次调用的根接口名称列表（预览中生效） */
+  onChangeApis?: string[]
+}
+
+/* ---------- button 组件 ---------- */
+
+export type ButtonType = 'primary' | 'default' | 'dashed' | 'link' | 'text'
+
+export type ButtonProps = {
+  /** 按钮文字，支持 {{var}} 插值 */
+  text?: string
+  buttonType?: ButtonType
+  /** 点击时依次调用的根接口名称列表（预览中生效） */
+  onClickApis?: string[]
 }
 
 /* ---------- 根布局配置 ---------- */

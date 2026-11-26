@@ -8,6 +8,7 @@ import {
   duplicateNode,
   findNode,
   findParent,
+  findPath,
   insertChild,
   isDescendant,
   moveNode,
@@ -70,6 +71,17 @@ describe('查找', () => {
     expect(findParent(tree, 'b')).toMatchObject({ index: 0 })
     expect(findParent(tree, 'b')?.parent.id).toBe('a')
     expect(findParent(tree, 'root')).toBeNull()
+  })
+
+  it('findPath 返回从根到节点的路径', () => {
+    const tree = makeTree()
+    expect(findPath(tree, 'c').map((node) => node.id)).toEqual([
+      'root',
+      'a',
+      'c',
+    ])
+    expect(findPath(tree, 'root').map((node) => node.id)).toEqual(['root'])
+    expect(findPath(tree, 'missing')).toEqual([])
   })
 
   it('isDescendant 判断子树关系', () => {

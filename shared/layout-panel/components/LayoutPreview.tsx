@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { VariableScope } from '../expression'
 import { defaultRegistry } from '../registry'
 import type { LayoutRegistry } from '../registry'
-import type { LayoutNode } from '../types'
+import type { LayoutNode, TriggerApisHandler } from '../types'
 
 interface PreviewNodeProps {
   node: LayoutNode
@@ -11,7 +11,7 @@ interface PreviewNodeProps {
   parent?: LayoutNode
   isRoot: boolean
   scope?: VariableScope
-  onTriggerApis?: (names: string[]) => void
+  onTriggerApis?: TriggerApisHandler
   onParamChange?: (name: string, value: string) => void
 }
 
@@ -74,11 +74,15 @@ function PreviewNode({
         preview: true,
         scope,
         onParamChange,
+        onTriggerApis,
       })
     : children
 
   const apiNames = readApiNames(node)
-  const interactive = apiNames.length > 0 && Boolean(onTriggerApis)
+  const interactive =
+    definition.clickBinding !== false &&
+    apiNames.length > 0 &&
+    Boolean(onTriggerApis)
 
   const style: CSSProperties = {
     ...definition.style?.(node, { isRoot, parent, scope }),
@@ -124,8 +128,8 @@ export interface LayoutPreviewProps {
   style?: CSSProperties
   /** 根作用域，用于 {{var}} 插值 */
   scope?: VariableScope
-  /** 点击已绑定接口的节点时调用（可绑定多个接口） */
-  onTriggerApis?: (names: string[]) => void
+  /** 点击 / 输入变化时调用接口（可绑定多个接口） */
+  onTriggerApis?: TriggerApisHandler
   /** 输入类组件写回运行时参数 */
   onParamChange?: (name: string, value: string) => void
 }
