@@ -67,6 +67,14 @@
     pointer-events: none;
   }
 
+  /* ---------- 节点内直接输入的文字 ---------- */
+  .lnp-node__text {
+    min-width: 0;
+    line-height: var(--leading-normal);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   /* ---------- 节点角标（演示 / 调试） ---------- */
   .lnp-node__meta {
     position: absolute;
@@ -189,6 +197,13 @@
     gap: var(--space-2);
   }
 
+  /* 属性抽屉里的两列紧凑布局，避免控件被挤到首屏之外 */
+  .lnp-settings__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
   /* ---------- 只读 ---------- */
   .lnp-root[data-readonly='true'] .lnp-node {
     outline-color: transparent;
@@ -208,6 +223,10 @@
     .lnp-node__toolbar-btn {
       width: 28px;
       height: 28px;
+    }
+
+    .lnp-settings__row {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 }

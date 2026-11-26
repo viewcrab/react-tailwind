@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import LayoutPanel from './components/LayoutPanel'
@@ -131,6 +132,22 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     })
     expect(onChange).toHaveBeenCalled()
     expect(onChange.mock.lastCall?.[0].children[0].props.direction).toBe('row')
+  })
+
+  it('在属性面板输入文字后直接渲染到组件内', async () => {
+    const user = userEvent.setup()
+    const { container } = renderPanel()
+    const right = nodeEl(container, 'right')
+
+    hover(right)
+    fireEvent.click(within(toolbarOf(right)).getByLabelText('设置'))
+
+    const textarea = await screen.findByPlaceholderText('留空则不显示文字')
+    await user.type(textarea, '标题文字')
+
+    // 抽屉里的 textarea 也会包含相同文本，这里限定在节点内查找
+    expect(await within(right).findByText('标题文字')).toBeInTheDocument()
+    expect(within(right).queryByText(/空容器/)).toBeNull()
   })
 
   it('根节点没有拖动 / 更多操作，但可以添加子节点', () => {

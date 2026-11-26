@@ -7,6 +7,8 @@ import NodeToolbar from './NodeToolbar'
 interface LayoutNodeViewProps {
   node: LayoutNode
   registry: LayoutRegistry
+  /** 父节点，根节点为 undefined；用于按父级主轴计算尺寸 */
+  parent?: LayoutNode
   isRoot?: boolean
   readOnly?: boolean
   showMeta?: boolean
@@ -29,6 +31,7 @@ interface LayoutNodeViewProps {
 export default function LayoutNodeView({
   node,
   registry,
+  parent,
   isRoot = false,
   readOnly = false,
   showMeta = false,
@@ -54,6 +57,7 @@ export default function LayoutNodeView({
       key={child.id}
       node={child}
       registry={registry}
+      parent={node}
       isRoot={false}
       readOnly={readOnly}
       showMeta={showMeta}
@@ -116,7 +120,7 @@ export default function LayoutNodeView({
       ]
         .filter(Boolean)
         .join(' ')}
-      style={definition.style?.(node, { isRoot })}
+      style={definition.style?.(node, { isRoot, parent })}
       data-node-id={node.id}
       data-node-type={node.type}
       data-hovered={hovered ? 'true' : undefined}

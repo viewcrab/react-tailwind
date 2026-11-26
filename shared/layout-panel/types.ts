@@ -19,6 +19,8 @@ export interface LayoutNode<P extends object = LayoutNodeProps> {
 /** 渲染节点时的通用上下文 */
 export interface LayoutNodeContext {
   isRoot: boolean
+  /** 父节点（根节点为 null / undefined），用于按父级主轴计算尺寸 */
+  parent?: LayoutNode | null
 }
 
 /** 组件定义里 render 收到的上下文 */
@@ -66,6 +68,21 @@ export interface LayoutNodeDefinition<P extends object = LayoutNodeProps> {
 
 export type FlexDirection = 'row' | 'column' | 'none'
 
+export type FlexAlign =
+  | 'flex-start'
+  | 'center'
+  | 'flex-end'
+  | 'stretch'
+  | 'baseline'
+
+export type FlexJustify =
+  | 'flex-start'
+  | 'center'
+  | 'flex-end'
+  | 'space-between'
+  | 'space-around'
+  | 'space-evenly'
+
 export type FlexProps = {
   /** row / column 启用 flex；none 表示不使用 flex（块级） */
   direction: FlexDirection
@@ -73,6 +90,25 @@ export type FlexProps = {
   flex: number
   /** 子节点间距（px） */
   gap: number
+
+  /* 以下属性默认都不设置（undefined = 使用浏览器默认 / 不应用） */
+
+  /** 背景色（CSS 颜色字符串） */
+  background?: string
+  /** 容器内直接显示的文字 */
+  text?: string
+  /** 文字颜色（CSS 颜色字符串） */
+  textColor?: string
+  /** 字号（px） */
+  fontSize?: number
+  /** 宽度（px） */
+  width?: number
+  /** 高度（px） */
+  height?: number
+  /** 交叉轴对齐（align-items） */
+  alignItems?: FlexAlign
+  /** 主轴对齐（justify-content） */
+  justifyContent?: FlexJustify
 }
 
 /* ---------- 拖拽 ---------- */

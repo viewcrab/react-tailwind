@@ -27,6 +27,10 @@ test('布局面板：悬浮设置、实时修改、添加子节点与持久化',
     .poll(() => left.evaluate((el) => (el as HTMLElement).style.flexDirection))
     .toBe('row')
 
+  // 直接输入文字
+  await page.getByPlaceholder('留空则不显示文字').fill('示例文字')
+  await expect(left.getByText('示例文字')).toBeVisible()
+
   await page.keyboard.press('Escape')
   await expect(page.getByText('Flex 容器 属性')).toBeHidden()
 
