@@ -394,6 +394,34 @@
     min-width: 0;
   }
 
+  /* ---------- 下拉框组件 ---------- */
+  /* antd Select 自带主题样式，这里只控制尺寸 */
+  .lnp-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* 静态选项编辑：显示文字 / 值 / 删除 */
+  .lnp-option-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .lnp-option-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    align-items: center;
+  }
+
+  /* ---------- 日期选择器组件 ---------- */
+  /* antd DatePicker / RangePicker 自带主题样式，这里只控制尺寸 */
+  .lnp-date-picker {
+    width: 100%;
+    min-width: 0;
+  }
+
   /* ---------- 预览 ---------- */
   .lnp-preview {
     max-height: 70vh;

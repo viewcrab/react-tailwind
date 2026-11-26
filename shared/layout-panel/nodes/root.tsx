@@ -7,6 +7,7 @@ import {
   Segmented,
   Select,
   Space,
+  Switch,
   Typography,
 } from 'antd'
 
@@ -99,6 +100,7 @@ function normalizeApis(value: unknown): ApiDefinition[] {
         typeof item.resultVariable === 'string' && item.resultVariable
           ? item.resultVariable
           : undefined,
+      autoRun: item.autoRun === true,
     }))
 }
 
@@ -247,6 +249,19 @@ function ApiEditor({
                 update(api.id, {
                   resultVariable: next.length > 0 ? next : undefined,
                 })
+              }}
+            />
+          </div>
+
+          <div className="lnp-api__assign">
+            <Typography.Text type="secondary">
+              进入时自动执行
+            </Typography.Text>
+            <Switch
+              size="small"
+              checked={api.autoRun === true}
+              onChange={(checked) => {
+                update(api.id, { autoRun: checked })
               }}
             />
           </div>
@@ -462,7 +477,7 @@ function RootSettings({ node, onChange }: SettingsProps<RootProps>) {
       </Divider>
 
       <Typography.Text type="secondary">
-        在子组件「交互 → 点击触发接口」中选择；预览中点击组件时调用。
+        在子组件「交互 → 点击触发接口」中选择；预览中点击组件时调用。勾选「进入时自动执行」的接口会在进入预览时自动调用一次。
       </Typography.Text>
 
         <ApiEditor

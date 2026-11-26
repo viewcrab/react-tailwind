@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -10,7 +10,12 @@ import {
   defaultRegistry,
 } from '../registry'
 import type { LayoutRegistry } from '../registry'
-import { buildScope, getRootApis, getRootConfig } from '../rootConfig'
+import {
+  buildScope,
+  getRootApis,
+  getRootConfig,
+  getRootVariables,
+} from '../rootConfig'
 import {
   duplicateNode,
   findNode,
@@ -79,6 +84,9 @@ export default function LayoutPanel({
   })
 
   const root = value ?? internalRoot
+  /** 同步维护最新根节点：同一事件里连续写多个参数时避免互相覆盖 */
+  const rootRef = useRef(root)
+  rootRef.current = root
   const scope = useMemo(() => buildScope(root, params), [root, params])
 
   const [hoveredId, setHoveredId] = useState<string | null>(null)
@@ -98,6 +106,7 @@ export default function LayoutPanel({
     registry.get(node.type)?.canHaveChildren ?? false
 
   const commit = (next: LayoutNode) => {
+    rootRef.current = next
     if (value === undefined) {
       setInternalRoot(next)
     }
@@ -164,7 +173,8 @@ export default function LayoutPanel({
 
   /** 输入类组件写回根参数：参数不存在时自动创建 */
   const updateParam = (name: string, value: string) => {
-    const next = updateNode(root, root.id, (node) => {
+    const base = rootRef.current
+    const next = updateNode(base, base.id, (node) => {
       if (node.type !== 'root') {
         return node
       }
@@ -180,7 +190,7 @@ export default function LayoutPanel({
       return { ...node, props: { ...node.props, params: nextParams } }
     })
 
-    if (next !== root) {
+    if (next !== base) {
       commit(next)
     }
   }
@@ -451,6 +461,7 @@ export default function LayoutPanel({
         isRoot={Boolean(editingNode && editingNode.id === root.id)}
         apis={getRootApis(root)}
         params={getRootConfig(root).params ?? []}
+        variables={getRootVariables(root)}
         onChange={updateProps}
         onClose={() => {
           setEditingId(null)

@@ -16,6 +16,11 @@ export function getRootApis(root: LayoutNode): ApiDefinition[] {
   return Array.isArray(apis) ? apis : []
 }
 
+export function getRootVariables(root: LayoutNode): SchemaField[] {
+  const variables = getRootConfig(root).variables
+  return Array.isArray(variables) ? variables : []
+}
+
 function toEntries(value: SchemaField[] | undefined): SchemaField[] {
   return Array.isArray(value) ? value : []
 }

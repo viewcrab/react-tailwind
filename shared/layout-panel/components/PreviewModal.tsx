@@ -1,5 +1,5 @@
 import { Modal } from 'antd'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { triggerRootApi } from '../api'
 import type { ApiExecutor } from '../api'
@@ -76,6 +76,8 @@ export default function PreviewModal({
     [baseScope, runtimeScope],
   )
   const [status, setStatus] = useState<Status>({ state: 'idle' })
+  /** 自动执行接口的去重标记：每个节点每次进入预览只执行一次 */
+  const autoRunNodeRef = useRef<string | null>(null)
 
   useEffect(() => {
     setStatus({ state: 'idle' })
@@ -166,6 +168,29 @@ export default function PreviewModal({
       })
     })
   }
+
+  // 进入时自动执行标记了 autoRun 的接口
+  useEffect(() => {
+    if (!node) {
+      autoRunNodeRef.current = null
+      return
+    }
+    if (autoRunNodeRef.current === node.id) {
+      return
+    }
+
+    const names = getRootApis(root)
+      .filter((api) => api.autoRun === true)
+      .map((api) => api.name.trim())
+      .filter((name) => name.length > 0)
+    if (names.length === 0) {
+      return
+    }
+
+    autoRunNodeRef.current = node.id
+    void handleTrigger(names)
+    // 仅在进入预览 / 根配置变化时检查；运行时参数变化不重复自动执行
+  }, [node, root])
 
   return (
     <Modal

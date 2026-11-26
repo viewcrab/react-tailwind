@@ -15,6 +15,8 @@ interface SettingsDrawerProps {
   apis?: ApiDefinition[]
   /** 根布局参数，供输入框等组件绑定 */
   params?: SchemaField[]
+  /** 根布局变量，供组件绑定数据源（如 select 的选项） */
+  variables?: SchemaField[]
   onChange: (id: string, patch: Record<string, unknown>) => void
   onClose: () => void
 }
@@ -25,6 +27,7 @@ export default function SettingsDrawer({
   isRoot,
   apis,
   params,
+  variables,
   onChange,
   onClose,
 }: SettingsDrawerProps) {
@@ -47,6 +50,7 @@ export default function SettingsDrawer({
             isRoot={isRoot}
             apis={apis}
             params={params}
+            variables={variables}
             onChange={(patch) => {
               onChange(node.id, patch)
             }}

@@ -396,6 +396,59 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     expect(await screen.findByText(/接口调用成功/)).toBeInTheDocument()
   })
 
+  it('进入时自动执行标记了 autoRun 的接口', async () => {
+    const executor = vi.fn(async () => ({ ok: true }))
+    const root: LayoutNode = {
+      id: 'root',
+      type: 'root',
+      props: {
+        direction: 'column',
+        gap: 8,
+        params: [],
+        variables: [],
+        apis: [
+          {
+            id: 'init',
+            name: 'init',
+            method: 'GET',
+            url: '/api/init',
+            params: [],
+            autoRun: true,
+          },
+          {
+            id: 'manual',
+            name: 'manual',
+            method: 'GET',
+            url: '/api/manual',
+            params: [],
+          },
+        ],
+      },
+      children: [],
+    }
+
+    const { container } = render(
+      <LayoutPanel
+        defaultValue={root}
+        storageKey={false}
+        apiExecutor={executor}
+      />,
+    )
+    const rootEl = nodeEl(container, 'root')
+    activateNode(rootEl)
+    fireEvent.click(within(toolbarOf(rootEl)).getByLabelText('预览'))
+
+    await waitFor(() => {
+      expect(executor).toHaveBeenCalledTimes(1)
+    })
+    expect(executor).toHaveBeenCalledWith({
+      method: 'GET',
+      url: '/api/init',
+      params: undefined,
+      data: undefined,
+    })
+  })
+
   it('接口返回值赋值给根变量后可参与插值', async () => {
     const executor = vi.fn(async () => 'RESULT')
     const child: LayoutNode = {

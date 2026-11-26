@@ -55,6 +55,8 @@ export interface SettingsProps<P extends object> {
   apis?: ApiDefinition[]
   /** 根布局参数，供输入框等组件绑定 */
   params?: SchemaField[]
+  /** 根布局变量，供组件绑定数据源（如 select 的选项） */
+  variables?: SchemaField[]
 }
 
 /**
@@ -165,6 +167,70 @@ export type ButtonProps = {
   onClickApis?: string[]
 }
 
+/* ---------- select 组件 ---------- */
+
+/** 下拉选项：与绑定变量中的 JSON 数据结构一致 */
+export interface SelectOption {
+  label: string
+  value: string
+}
+
+export type SelectOptionsSource = 'static' | 'variable'
+
+export type SelectProps = {
+  /** 绑定的根参数名；选择后写回 */
+  binding?: string
+  /** 是否多选；多选时参数值用英文逗号拼接 */
+  multiple?: boolean
+  /** 选项来源：静态编辑 / 绑定变量 */
+  optionsSource: SelectOptionsSource
+  /** 静态选项：[{ label, value }] */
+  options?: SelectOption[]
+  /** 绑定根变量名；变量值需为 [{ label, value }] 的 JSON 字符串 */
+  optionsVariable?: string
+  /** 必填时不允许清除 */
+  required?: boolean
+  placeholder?: string
+  /** 宽度（px），不设置时撑满可用空间 */
+  width?: number
+  /** 内容变化时依次调用的根接口名称列表（预览中生效） */
+  onChangeApis?: string[]
+}
+
+/* ---------- datePicker 组件 ---------- */
+
+export type DatePickerType =
+  | 'date'
+  | 'datetime'
+  | 'dateRange'
+  | 'datetimeRange'
+
+export type DatePickerProps = {
+  /** 选择器类型：单个日期 / 日期时间 / 日期区间 / 日期时间区间 */
+  pickerType: DatePickerType
+  /** 单个日期绑定的根参数名 */
+  binding?: string
+  /** 日期区间：开始参数名 */
+  startBinding?: string
+  /** 日期区间：结束参数名 */
+  endBinding?: string
+  /** 默认区间开始偏移（天）：-1 = 昨天，0 = 今天 */
+  defaultRangeStart?: number
+  /** 默认区间结束偏移（天）：1 = 明天，0 = 今天 */
+  defaultRangeEnd?: number
+  /** 日期区间的开始时间（HH:mm:ss），默认 00:00:00 */
+  startTime?: string
+  /** 日期区间的结束时间（HH:mm:ss），默认 23:59:59 */
+  endTime?: string
+  /** 必填时不允许清除已选日期 */
+  required?: boolean
+  /** 宽度（px），不设置时撑满可用空间 */
+  width?: number
+  placeholder?: string
+  /** 内容变化时依次调用的根接口名称列表（预览中生效） */
+  onChangeApis?: string[]
+}
+
 /* ---------- 根布局配置 ---------- */
 
 /** 参数 / 变量 / 接口查询参数的一项 */
@@ -190,6 +256,8 @@ export interface ApiDefinition {
   body?: string
   /** 调用成功后，把返回值赋值给根作用域中的哪个变量（留空不赋值） */
   resultVariable?: string
+  /** 进入时自动执行（每个预览会话执行一次） */
+  autoRun?: boolean
 }
 
 /** 根布局属性：只有布局与配置，没有文字 / 输入内容 */

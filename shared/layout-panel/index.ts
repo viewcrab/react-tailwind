@@ -15,14 +15,21 @@ export {
 export type { LayoutRegistry } from './registry'
 
 export { buttonDefinition } from './nodes/button'
+export { datePickerDefinition } from './nodes/datePicker'
 export { flexDefinition } from './nodes/flex'
 export { inputDefinition } from './nodes/input'
 export { rootDefinition } from './nodes/root'
+export { selectDefinition } from './nodes/select'
 
 export { resolveApiRequest, triggerRootApi } from './api'
 export type { ApiExecutor, ResolvedApiRequest } from './api'
 
-export { buildScope, getRootApis, getRootConfig } from './rootConfig'
+export {
+  buildScope,
+  getRootApis,
+  getRootConfig,
+  getRootVariables,
+} from './rootConfig'
 export { interpolate } from './expression'
 export type { VariableScope } from './expression'
 
@@ -58,6 +65,8 @@ export type {
   ApiMethod,
   ButtonProps,
   ButtonType,
+  DatePickerProps,
+  DatePickerType,
   DropPosition,
   DropTarget,
   FlexAlign,
@@ -73,6 +82,9 @@ export type {
   LayoutNodeRenderContext,
   RootProps,
   SchemaField,
+  SelectOption,
+  SelectOptionsSource,
+  SelectProps,
   SettingsProps,
   TriggerApisHandler,
 } from './types'
