@@ -1,5 +1,6 @@
 import type { DragEvent } from 'react'
 
+import type { VariableScope } from '../expression'
 import type { LayoutRegistry } from '../registry'
 import type { DropTarget, LayoutNode } from '../types'
 import NodeToolbar from './NodeToolbar'
@@ -9,6 +10,8 @@ interface LayoutNodeViewProps {
   registry: LayoutRegistry
   /** 父节点，根节点为 undefined；用于按父级主轴计算尺寸 */
   parent?: LayoutNode
+  /** 根作用域，用于 {{var}} 插值 */
+  scope?: VariableScope
   isRoot?: boolean
   readOnly?: boolean
   showMeta?: boolean
@@ -19,7 +22,8 @@ interface LayoutNodeViewProps {
   dropTarget: DropTarget | null
   onOpenSettings: (id: string) => void
   onPreview: (id: string) => void
-  onAddChild: (id: string) => void
+  onAddChild: (id: string, type: string) => void
+  onParamChange?: (name: string, value: string) => void
   onDelete: (id: string) => void
   onDuplicate: (id: string) => void
   onMove: (id: string, offset: -1 | 1) => void
@@ -33,6 +37,7 @@ export default function LayoutNodeView({
   node,
   registry,
   parent,
+  scope,
   isRoot = false,
   readOnly = false,
   showMeta = false,
@@ -44,6 +49,7 @@ export default function LayoutNodeView({
   onOpenSettings,
   onPreview,
   onAddChild,
+  onParamChange,
   onDelete,
   onDuplicate,
   onMove,
@@ -53,6 +59,10 @@ export default function LayoutNodeView({
   onDragEnd,
 }: LayoutNodeViewProps) {
   const definition = registry.get(node.type)
+  const childTypes = registry
+    .list()
+    .filter((item) => item.type !== 'root')
+    .map((item) => ({ type: item.type, label: item.label }))
 
   const children = node.children.map((child) => (
     <LayoutNodeView
@@ -60,6 +70,7 @@ export default function LayoutNodeView({
       node={child}
       registry={registry}
       parent={node}
+      scope={scope}
       isRoot={false}
       readOnly={readOnly}
       showMeta={showMeta}
@@ -71,6 +82,7 @@ export default function LayoutNodeView({
       onOpenSettings={onOpenSettings}
       onPreview={onPreview}
       onAddChild={onAddChild}
+      onParamChange={onParamChange}
       onDelete={onDelete}
       onDuplicate={onDuplicate}
       onMove={onMove}
@@ -101,7 +113,7 @@ export default function LayoutNodeView({
   const dragging = draggingId === node.id
   const drop = dropTarget && dropTarget.id === node.id ? dropTarget : null
   const content = definition.render
-    ? definition.render({ node, children, isRoot })
+    ? definition.render({ node, children, isRoot, scope, onParamChange })
     : children
 
   const handleDragOver = (event: DragEvent<HTMLElement>) => {
@@ -123,7 +135,7 @@ export default function LayoutNodeView({
       ]
         .filter(Boolean)
         .join(' ')}
-      style={definition.style?.(node, { isRoot, parent })}
+      style={definition.style?.(node, { isRoot, parent, scope })}
       data-node-id={node.id}
       data-node-type={node.type}
       data-hovered={hovered ? 'true' : undefined}
@@ -146,6 +158,7 @@ export default function LayoutNodeView({
           isRoot={isRoot}
           visible={hovered || selected || dragging || editingId === node.id}
           canHaveChildren={definition.canHaveChildren}
+          childTypes={childTypes}
           onOpenSettings={onOpenSettings}
           onPreview={onPreview}
           onAddChild={onAddChild}

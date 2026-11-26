@@ -1,0 +1,46 @@
+import type { FlexAlign, FlexDirection, FlexJustify } from './types'
+
+export function toNonNegativeNumber(value: unknown, fallback: number): number {
+  if (value === null || value === undefined || value === '') {
+    return fallback
+  }
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback
+}
+
+export function toOptionalNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') {
+    return undefined
+  }
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined
+}
+
+export function toOptionalString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined
+}
+
+export function isFlexDirection(value: unknown): value is FlexDirection {
+  return value === 'row' || value === 'column' || value === 'none'
+}
+
+export function isFlexAlign(value: unknown): value is FlexAlign {
+  return (
+    value === 'flex-start' ||
+    value === 'center' ||
+    value === 'flex-end' ||
+    value === 'stretch' ||
+    value === 'baseline'
+  )
+}
+
+export function isFlexJustify(value: unknown): value is FlexJustify {
+  return (
+    value === 'flex-start' ||
+    value === 'center' ||
+    value === 'flex-end' ||
+    value === 'space-between' ||
+    value === 'space-around' ||
+    value === 'space-evenly'
+  )
+}

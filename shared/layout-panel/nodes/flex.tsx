@@ -7,17 +7,28 @@ import {
   Space,
   Typography,
 } from 'antd'
-import type { CSSProperties, ReactNode } from 'react'
-
 import {
-  parseColor,
-  toHexColor,
-  toRgbaString,
-  type RgbaColor,
-} from '../color'
+  ColorField,
+  Field,
+  getFieldPopupContainer,
+} from '../components/Fields'
+import { buildContainerStyle } from '../containerStyle'
+import { interpolate } from '../expression'
+import {
+  isFlexAlign,
+  isFlexDirection,
+  isFlexJustify,
+  toNonNegativeNumber,
+  toOptionalNumber,
+  toOptionalString,
+} from '../normalize'
+import {
+  ALIGN_OPTIONS,
+  DIRECTION_OPTIONS,
+  JUSTIFY_OPTIONS,
+} from '../options'
 import type {
   FlexAlign,
-  FlexDirection,
   FlexJustify,
   FlexProps,
   LayoutNodeDefinition,
@@ -26,185 +37,36 @@ import type {
 
 const { TextArea } = Input
 
-const DIRECTION_OPTIONS: { label: string; value: FlexDirection }[] = [
-  { label: '横向 row', value: 'row' },
-  { label: '纵向 column', value: 'column' },
-  { label: '无 none', value: 'none' },
-]
-
-const ALIGN_OPTIONS: { label: string; value: FlexAlign }[] = [
-  { label: '起始 flex-start', value: 'flex-start' },
-  { label: '居中 center', value: 'center' },
-  { label: '末尾 flex-end', value: 'flex-end' },
-  { label: '拉伸 stretch', value: 'stretch' },
-  { label: '基线 baseline', value: 'baseline' },
-]
-
-const JUSTIFY_OPTIONS: { label: string; value: FlexJustify }[] = [
-  { label: '起始 flex-start', value: 'flex-start' },
-  { label: '居中 center', value: 'center' },
-  { label: '末尾 flex-end', value: 'flex-end' },
-  { label: '两端 space-between', value: 'space-between' },
-  { label: '环绕 space-around', value: 'space-around' },
-  { label: '均分 space-evenly', value: 'space-evenly' },
-]
-
 const defaultProps: FlexProps = {
   direction: 'column',
   flex: 1,
   gap: 8,
 }
 
-function toNonNegativeNumber(value: unknown, fallback: number): number {
-  if (value === null || value === undefined || value === '') {
-    return fallback
+/** 兼容旧的单个 onClickApi 字段 */
+function normalizeOnClickApis(
+  raw: Record<string, unknown>,
+): string[] | undefined {
+  const list = Array.isArray(raw.onClickApis)
+    ? raw.onClickApis.filter(
+        (item): item is string =>
+          typeof item === 'string' && item.length > 0,
+      )
+    : []
+  if (list.length > 0) {
+    return list
   }
-  const parsed = Number(value)
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback
+
+  const legacy = toOptionalString(raw.onClickApi)
+  return legacy ? [legacy] : undefined
 }
 
-function toOptionalNumber(value: unknown): number | undefined {
-  if (value === null || value === undefined || value === '') {
-    return undefined
-  }
-  const parsed = Number(value)
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined
-}
-
-function toOptionalString(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined
-}
-
-function isFlexDirection(value: unknown): value is FlexDirection {
-  return value === 'row' || value === 'column' || value === 'none'
-}
-
-function isFlexAlign(value: unknown): value is FlexAlign {
-  return (
-    value === 'flex-start' ||
-    value === 'center' ||
-    value === 'flex-end' ||
-    value === 'stretch' ||
-    value === 'baseline'
-  )
-}
-
-function isFlexJustify(value: unknown): value is FlexJustify {
-  return (
-    value === 'flex-start' ||
-    value === 'center' ||
-    value === 'flex-end' ||
-    value === 'space-between' ||
-    value === 'space-around' ||
-    value === 'space-evenly'
-  )
-}
-
-function Field({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="lnp-settings__field">
-      <Typography.Text strong>{title}</Typography.Text>
-      {children}
-    </div>
-  )
-}
-
-/**
- * 把下拉弹层挂到定位过的属性字段内（.lnp-settings__field 设置了 position: relative）。
- * 避免页面存在缩放 / transform 时，body 级弹层坐标与弹层容器坐标系不一致，
- * 导致 rc-trigger 残留 -1000vw 之类的离屏定位。
- */
-function getFieldPopupContainer(triggerNode: HTMLElement): HTMLElement {
-  return (
-    triggerNode.closest<HTMLElement>('.lnp-settings__field') ??
-    triggerNode.ownerDocument.body
-  )
-}
-
-/**
- * 颜色输入：棋盘格预览 + 原生取色器 + 文本输入 + 透明度滑杆。
- * 支持 #rrggbb / rgba(...) 等 CSS 颜色；留空表示不设置。
- * 不使用 antd ColorPicker 弹层，保证始终可见。
- */
-function ColorField({
-  value,
+function FlexSettings({
+  node,
+  isRoot,
   onChange,
-}: {
-  value: string | undefined
-  onChange: (value: string | undefined) => void
-}) {
-  const parsed = parseColor(value)
-  const base: RgbaColor = parsed ?? { r: 255, g: 255, b: 255, a: 1 }
-  const alphaPercent = Math.round(base.a * 100)
-
-  const emit = (next: RgbaColor) => {
-    // 不透明时保留更易读的 hex，有透明度时输出 rgba
-    onChange(next.a >= 1 ? toHexColor(next) : toRgbaString(next))
-  }
-
-  return (
-    <div className="lnp-settings__color">
-      <div className="lnp-settings__color-row">
-        <span
-          className="lnp-settings__color-preview"
-          title={value ?? '未设置'}
-          aria-hidden="true"
-        >
-          <span
-            className="lnp-settings__color-preview-inner"
-            style={{ backgroundColor: value ?? 'transparent' }}
-          />
-        </span>
-
-        <input
-          type="color"
-          className="lnp-settings__color-input"
-          aria-label="选择颜色"
-          value={toHexColor(base)}
-          onChange={(event) => {
-            const next = parseColor(event.target.value)
-            if (next) {
-              emit({ ...next, a: base.a })
-            }
-          }}
-        />
-
-        <input
-          type="text"
-          className="lnp-settings__color-text"
-          aria-label="颜色值"
-          title="支持 #hex / rgb() / rgba()，留空表示不设置"
-          placeholder="未设置（支持 rgba）"
-          value={value ?? ''}
-          onChange={(event) => {
-            const next = event.target.value.trim()
-            onChange(next.length > 0 ? next : undefined)
-          }}
-        />
-      </div>
-
-      <div className="lnp-settings__color-alpha">
-        <input
-          type="range"
-          className="lnp-settings__color-range"
-          aria-label="透明度"
-          min={0}
-          max={100}
-          step={1}
-          value={alphaPercent}
-          onChange={(event) => {
-            emit({ ...base, a: Number(event.target.value) / 100 })
-          }}
-        />
-        <span className="lnp-settings__color-alpha-value">
-          {alphaPercent}%
-        </span>
-      </div>
-    </div>
-  )
-}
-
-function FlexSettings({ node, isRoot, onChange }: SettingsProps<FlexProps>) {
+  apis = [],
+}: SettingsProps<FlexProps>) {
   const {
     direction,
     flex,
@@ -217,6 +79,7 @@ function FlexSettings({ node, isRoot, onChange }: SettingsProps<FlexProps>) {
     height,
     alignItems,
     justifyContent,
+    onClickApis,
   } = node.props
 
   return (
@@ -323,6 +186,7 @@ function FlexSettings({ node, isRoot, onChange }: SettingsProps<FlexProps>) {
             onChange={(value) => {
               onChange({ justifyContent: value })
             }}
+            getPopupContainer={getFieldPopupContainer}
           />
         </Field>
 
@@ -392,6 +256,39 @@ function FlexSettings({ node, isRoot, onChange }: SettingsProps<FlexProps>) {
           }}
         />
       </Field>
+
+      <Divider titlePlacement="left" plain style={{ margin: 0 }}>
+        交互
+      </Divider>
+
+      <Field title="点击触发接口">
+        <Select<string[]>
+          mode="multiple"
+          allowClear
+          maxTagCount="responsive"
+          disabled={apis.length === 0}
+          placeholder={apis.length > 0 ? '不触发' : '根布局未定义接口'}
+          value={onClickApis ?? []}
+          options={apis
+            .filter((api) => api.name.length > 0)
+            .map((api) => ({
+              label: `${api.name}（${api.method}）`,
+              value: api.name,
+            }))}
+          popupMatchSelectWidth={false}
+          style={{ width: '100%' }}
+          getPopupContainer={getFieldPopupContainer}
+          onChange={(value) => {
+            onChange({
+              onClickApis: value.length > 0 ? value : undefined,
+            })
+          }}
+        />
+      </Field>
+
+      <Typography.Text type="secondary">
+        可多选；在预览中点击该组件时会依次调用所选接口。
+      </Typography.Text>
     </Space>
   )
 }
@@ -402,43 +299,8 @@ export const flexDefinition: LayoutNodeDefinition<FlexProps> = {
   canHaveChildren: true,
   defaultProps,
   style: (node, { isRoot, parent }) => {
-    const {
-      direction,
-      flex,
-      gap,
-      background,
-      width,
-      height,
-      alignItems,
-      justifyContent,
-    } = node.props
-
-    const style: CSSProperties = {
-      display: direction === 'none' ? 'block' : 'flex',
-      gap,
-      minWidth: 0,
-    }
-
-    if (direction !== 'none') {
-      style.flexDirection = direction
-    }
-    if (alignItems) {
-      style.alignItems = alignItems
-    }
-    if (justifyContent) {
-      style.justifyContent = justifyContent
-    }
-    if (background) {
-      style.backgroundColor = background
-    }
-    if (width !== undefined) {
-      style.width = width
-    }
-    if (height !== undefined) {
-      style.height = height
-      // 覆盖 .lnp-node 的 min-height，保证显式高度生效
-      style.minHeight = 0
-    }
+    const { flex, width, height } = node.props
+    const style = buildContainerStyle(node.props)
 
     if (!isRoot) {
       // 父级是 row 时主轴为宽度，column 时主轴为高度
@@ -451,9 +313,10 @@ export const flexDefinition: LayoutNodeDefinition<FlexProps> = {
 
     return style
   },
-  render: ({ node, children, preview }) => {
+  render: ({ node, children, preview, scope }) => {
     const { text, textColor, fontSize } = node.props
-    const hasText = typeof text === 'string' && text.length > 0
+    const resolvedText = typeof text === 'string' ? interpolate(text, scope) : ''
+    const hasText = resolvedText.length > 0
 
     return (
       <>
@@ -462,7 +325,7 @@ export const flexDefinition: LayoutNodeDefinition<FlexProps> = {
             className="lnp-node__text"
             style={{ color: textColor, fontSize }}
           >
-            {text}
+            {resolvedText}
           </span>
         ) : null}
         {children}
@@ -492,6 +355,7 @@ export const flexDefinition: LayoutNodeDefinition<FlexProps> = {
     justifyContent: isFlexJustify(raw.justifyContent)
       ? raw.justifyContent
       : undefined,
+    onClickApis: normalizeOnClickApis(raw),
   }),
   dropOrientation: (node) =>
     node.props.direction === 'row' ? 'horizontal' : 'vertical',

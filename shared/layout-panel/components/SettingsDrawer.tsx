@@ -1,11 +1,20 @@
 import { Drawer, Typography } from 'antd'
 
-import type { LayoutNode, LayoutNodeDefinition } from '../types'
+import type {
+  ApiDefinition,
+  LayoutNode,
+  LayoutNodeDefinition,
+  SchemaField,
+} from '../types'
 
 interface SettingsDrawerProps {
   node: LayoutNode | null
   definition: LayoutNodeDefinition | undefined
   isRoot: boolean
+  /** 根布局定义的接口，供子组件绑定点击事件 */
+  apis?: ApiDefinition[]
+  /** 根布局参数，供输入框等组件绑定 */
+  params?: SchemaField[]
   onChange: (id: string, patch: Record<string, unknown>) => void
   onClose: () => void
 }
@@ -14,6 +23,8 @@ export default function SettingsDrawer({
   node,
   definition,
   isRoot,
+  apis,
+  params,
   onChange,
   onClose,
 }: SettingsDrawerProps) {
@@ -34,6 +45,8 @@ export default function SettingsDrawer({
           <Settings
             node={node}
             isRoot={isRoot}
+            apis={apis}
+            params={params}
             onChange={(patch) => {
               onChange(node.id, patch)
             }}

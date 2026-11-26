@@ -5,6 +5,7 @@ export { default as LayoutPreview } from './components/LayoutPreview'
 export type { LayoutPreviewProps } from './components/LayoutPreview'
 
 export {
+  createChildNode,
   createDefaultChild,
   createDefaultRoot,
   createLayoutRegistry,
@@ -14,6 +15,15 @@ export {
 export type { LayoutRegistry } from './registry'
 
 export { flexDefinition } from './nodes/flex'
+export { inputDefinition } from './nodes/input'
+export { rootDefinition } from './nodes/root'
+
+export { resolveApiRequest, triggerRootApi } from './api'
+export type { ApiExecutor, ResolvedApiRequest } from './api'
+
+export { buildScope, getRootApis, getRootConfig } from './rootConfig'
+export { interpolate } from './expression'
+export type { VariableScope } from './expression'
 
 export {
   DEFAULT_STORAGE_KEY,
@@ -42,14 +52,22 @@ export {
 } from './tree'
 
 export type {
+  ApiDefinition,
+  ApiMethod,
   DropPosition,
   DropTarget,
+  FlexAlign,
   FlexDirection,
+  FlexJustify,
   FlexProps,
+  InputProps,
+  InputType,
   LayoutNode,
   LayoutNodeContext,
   LayoutNodeDefinition,
   LayoutNodeProps,
   LayoutNodeRenderContext,
+  RootProps,
+  SchemaField,
   SettingsProps,
 } from './types'

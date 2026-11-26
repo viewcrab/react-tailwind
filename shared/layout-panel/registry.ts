@@ -1,4 +1,6 @@
 import { flexDefinition } from './nodes/flex'
+import { inputDefinition } from './nodes/input'
+import { rootDefinition } from './nodes/root'
 import { createId, createNode } from './tree'
 import type { LayoutNode, LayoutNodeDefinition } from './types'
 
@@ -40,32 +42,55 @@ export function createLayoutRegistry(
   return registry
 }
 
-/** 内置组件类型：后续新增组件在这里追加即可 */
+/** 内置组件类型：后续新增组件在这里追加即可（root 仅用于树根） */
 export const defaultRegistry = createLayoutRegistry([
+  defineNode(rootDefinition),
   defineNode(flexDefinition),
+  defineNode(inputDefinition),
 ])
 
-function pickDefinition(
+function pickRootDefinition(
   registry: LayoutRegistry,
 ): LayoutNodeDefinition | undefined {
-  return registry.get('flex') ?? registry.list()[0]
+  return registry.get('root') ?? registry.get('flex') ?? registry.list()[0]
 }
 
-/** 创建面板默认根节点（优先 flex，其次是注册表中的第一个组件） */
+function pickChildDefinition(
+  registry: LayoutRegistry,
+): LayoutNodeDefinition | undefined {
+  return (
+    registry.get('flex') ??
+    registry.list().find((definition) => definition.type !== 'root')
+  )
+}
+
+/** 创建面板默认根节点（优先 root，其次 flex 或注册表中的第一个组件） */
 export function createDefaultRoot(
   registry: LayoutRegistry = defaultRegistry,
 ): LayoutNode {
-  const definition = pickDefinition(registry)
+  const definition = pickRootDefinition(registry)
   if (definition) {
     return createNode(definition)
   }
-  return { id: createId(), type: 'flex', props: {}, children: [] }
+  return { id: createId(), type: 'root', props: {}, children: [] }
 }
 
-/** 创建默认子节点（“添加子节点”操作使用） */
+/** 创建默认子节点（“添加子节点”操作使用，不会创建 root） */
 export function createDefaultChild(
   registry: LayoutRegistry,
 ): LayoutNode | null {
-  const definition = pickDefinition(registry)
+  const definition = pickChildDefinition(registry)
+  return definition ? createNode(definition) : null
+}
+
+/** 按类型创建子节点；root 不允许作为子节点 */
+export function createChildNode(
+  registry: LayoutRegistry,
+  type: string,
+): LayoutNode | null {
+  if (type === 'root') {
+    return null
+  }
+  const definition = registry.get(type)
   return definition ? createNode(definition) : null
 }

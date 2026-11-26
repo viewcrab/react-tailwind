@@ -150,6 +150,19 @@ describe('flexDefinition.normalizeProps', () => {
       height: undefined,
       alignItems: 'center',
       justifyContent: 'space-between',
+      onClickApis: undefined,
     })
+  })
+
+  it('兼容旧的单个 onClickApi 字段', () => {
+    const props = flexDefinition.normalizeProps!({ onClickApi: 'ping' })
+    expect(props.onClickApis).toEqual(['ping'])
+  })
+
+  it('保留多个 onClickApis 并过滤非法值', () => {
+    const props = flexDefinition.normalizeProps!({
+      onClickApis: ['a', '', 1, 'b'],
+    })
+    expect(props.onClickApis).toEqual(['a', 'b'])
   })
 })

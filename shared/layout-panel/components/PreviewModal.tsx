@@ -1,22 +1,168 @@
 import { Modal } from 'antd'
+import { useEffect, useMemo, useState } from 'react'
 
+import { triggerRootApi } from '../api'
+import type { ApiExecutor } from '../api'
+import type { VariableScope } from '../expression'
 import type { LayoutRegistry } from '../registry'
+import { buildScope, getRootApis } from '../rootConfig'
 import type { LayoutNode } from '../types'
 import LayoutPreview from './LayoutPreview'
 
 interface PreviewModalProps {
   node: LayoutNode | null
+  /** 根节点：接口 / 参数 / 变量来源 */
+  root: LayoutNode
   registry: LayoutRegistry
+  /** 外部参数，覆盖根节点参数默认值 */
+  runtimeParams?: Record<string, string>
+  executor?: ApiExecutor
   onClose: () => void
 }
 
-/** 节点预览弹窗：以只读方式展示节点及其子树 */
+interface Status {
+  state: 'idle' | 'loading' | 'success' | 'error'
+  message?: string
+}
+
+function formatResult(value: unknown): string {
+  if (value === undefined || value === null) {
+    return '（空）'
+  }
+  try {
+    const text = typeof value === 'string' ? value : JSON.stringify(value)
+    return text.length > 120 ? `${text.slice(0, 120)}…` : text
+  } catch {
+    return String(value)
+  }
+}
+
+/** 接口返回值写入变量时统一转成字符串 */
+function toScopeValue(value: unknown): string {
+  if (value === undefined || value === null) {
+    return ''
+  }
+  if (typeof value === 'string') {
+    return value
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value)
+  }
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return String(value)
+  }
+}
+
+/** 节点预览弹窗：只读展示节点及其子树，绑定了接口的组件可点击触发请求 */
 export default function PreviewModal({
   node,
+  root,
   registry,
+  runtimeParams,
+  executor,
   onClose,
 }: PreviewModalProps) {
   const definition = node ? registry.get(node.type) : undefined
+  const baseScope = useMemo(
+    () => buildScope(root, runtimeParams),
+    [root, runtimeParams],
+  )
+  // 运行时变量：接口返回值 / 输入框写回，覆盖同名的基础变量
+  const [runtimeScope, setRuntimeScope] = useState<VariableScope>({})
+  const scope = useMemo(
+    () => ({ ...baseScope, ...runtimeScope }),
+    [baseScope, runtimeScope],
+  )
+  const [status, setStatus] = useState<Status>({ state: 'idle' })
+
+  useEffect(() => {
+    setStatus({ state: 'idle' })
+    setRuntimeScope({})
+  }, [node])
+
+  /** 输入框写回运行时参数，驱动插值实时更新 */
+  const handleParamChange = (name: string, value: string) => {
+    setRuntimeScope((current) => ({ ...current, [name]: value }))
+  }
+
+  const handleTrigger = (names: string[]) => {
+    if (names.length === 0) {
+      return
+    }
+
+    setStatus({
+      state: 'loading',
+      message: `正在调用接口：${names.join('、')}…`,
+    })
+
+    const apis = getRootApis(root)
+    void Promise.allSettled(
+      names.map((name) =>
+        triggerRootApi(
+          root,
+          name,
+          runtimeParams,
+          executor,
+          runtimeScope,
+        ),
+      ),
+    ).then((results) => {
+      const assignments: VariableScope = {}
+      const lines = results.map((result, index) => {
+        const name = names[index]
+        const variable = apis.find((api) => api.name === name)?.resultVariable
+
+        if (result.status === 'fulfilled') {
+          if (variable) {
+            assignments[variable] = toScopeValue(result.value)
+          }
+          return {
+            name,
+            variable,
+            ok: true,
+            message: formatResult(result.value),
+          }
+        }
+        return {
+          name,
+          variable,
+          ok: false,
+          message:
+            result.reason instanceof Error
+              ? result.reason.message
+              : String(result.reason),
+        }
+      })
+
+      if (Object.keys(assignments).length > 0) {
+        setRuntimeScope((current) => ({ ...current, ...assignments }))
+      }
+
+      const describe = (line: (typeof lines)[number]) =>
+        `${line.name}${line.variable ? ` → ${line.variable}` : ''}：${
+          line.message
+        }`
+
+      const failed = lines.filter((line) => !line.ok)
+      if (failed.length === 0) {
+        setStatus({
+          state: 'success',
+          message: `接口调用成功：${lines.map(describe).join('；')}`,
+        })
+        return
+      }
+
+      const succeeded = lines.length - failed.length
+      setStatus({
+        state: 'error',
+        message: `接口调用失败：${failed
+          .map(describe)
+          .join('；')}${succeeded > 0 ? `；另有 ${succeeded} 个成功` : ''}`,
+      })
+    })
+  }
 
   return (
     <Modal
@@ -27,7 +173,26 @@ export default function PreviewModal({
       title={definition ? `${definition.label} 预览` : '组件预览'}
       destroyOnHidden
     >
-      {node ? <LayoutPreview node={node} registry={registry} /> : null}
+      {node ? (
+        <>
+          <LayoutPreview
+            node={node}
+            registry={registry}
+            scope={scope}
+            onTriggerApis={handleTrigger}
+            onParamChange={handleParamChange}
+          />
+
+          {status.state !== 'idle' ? (
+            <div
+              className={`lnp-preview__status lnp-preview__status--${status.state}`}
+              role="status"
+            >
+              {status.message}
+            </div>
+          ) : null}
+        </>
+      ) : null}
     </Modal>
   )
 }

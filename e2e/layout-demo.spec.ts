@@ -10,6 +10,9 @@ test('布局面板：悬浮设置、实时修改、添加子节点与持久化',
   const nodes = page.locator('[data-node-id]')
   await expect(nodes).toHaveCount(5)
 
+  // 根变量 {{title}} 已插值渲染
+  await expect(page.locator('.lnp-root').getByText('示例标题')).toBeVisible()
+
   // 悬浮左侧嵌套容器，工具条出现
   const left = page.locator('.lnp-node:not(.lnp-node--root)').first()
   await left.hover()
@@ -81,6 +84,7 @@ test('布局面板：悬浮设置、实时修改、添加子节点与持久化',
     .locator(':scope > .lnp-node__toolbar')
     .getByRole('button', { name: '添加子节点' })
     .click()
+  await page.locator('.ant-dropdown').getByText('Flex 容器').click()
   await expect(nodes).toHaveCount(6)
 
   // 删除含子组件的节点会先提示；取消后不删除

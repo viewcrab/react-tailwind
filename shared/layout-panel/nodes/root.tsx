@@ -1,0 +1,515 @@
+import {
+  AutoComplete,
+  Button,
+  Divider,
+  Input,
+  InputNumber,
+  Segmented,
+  Select,
+  Space,
+  Typography,
+} from 'antd'
+
+import {
+  ColorField,
+  Field,
+  getFieldPopupContainer,
+} from '../components/Fields'
+import { buildContainerStyle } from '../containerStyle'
+import { TrashIcon } from '../icons'
+import {
+  isFlexAlign,
+  isFlexDirection,
+  isFlexJustify,
+  toNonNegativeNumber,
+  toOptionalNumber,
+  toOptionalString,
+} from '../normalize'
+import {
+  ALIGN_OPTIONS,
+  API_METHOD_OPTIONS,
+  DIRECTION_OPTIONS,
+  JUSTIFY_OPTIONS,
+} from '../options'
+import { createId } from '../tree'
+import type {
+  ApiDefinition,
+  ApiMethod,
+  FlexAlign,
+  FlexJustify,
+  LayoutNodeDefinition,
+  RootProps,
+  SchemaField,
+  SettingsProps,
+} from '../types'
+
+const defaultProps: RootProps = {
+  direction: 'column',
+  gap: 8,
+  params: [],
+  variables: [],
+  apis: [],
+}
+
+function isApiMethod(value: unknown): value is ApiMethod {
+  return (
+    value === 'GET' ||
+    value === 'POST' ||
+    value === 'PUT' ||
+    value === 'PATCH' ||
+    value === 'DELETE'
+  )
+}
+
+function normalizeEntries(value: unknown): SchemaField[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+  return value
+    .filter(
+      (item): item is Record<string, unknown> =>
+        typeof item === 'object' && item !== null,
+    )
+    .map((item) => ({
+      key: typeof item.key === 'string' ? item.key : '',
+      value: typeof item.value === 'string' ? item.value : undefined,
+    }))
+}
+
+function normalizeApis(value: unknown): ApiDefinition[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+  return value
+    .filter(
+      (item): item is Record<string, unknown> =>
+        typeof item === 'object' && item !== null,
+    )
+    .map((item) => ({
+      id:
+        typeof item.id === 'string' && item.id.length > 0
+          ? item.id
+          : createId(),
+      name: typeof item.name === 'string' ? item.name : '',
+      method: isApiMethod(item.method) ? item.method : 'GET',
+      url: typeof item.url === 'string' ? item.url : '',
+      params: normalizeEntries(item.params),
+      body: typeof item.body === 'string' ? item.body : undefined,
+      resultVariable:
+        typeof item.resultVariable === 'string' && item.resultVariable
+          ? item.resultVariable
+          : undefined,
+    }))
+}
+
+function KeyValueEditor({
+  entries,
+  onChange,
+  keyPlaceholder,
+  valuePlaceholder,
+  addLabel,
+}: {
+  entries: SchemaField[]
+  onChange: (entries: SchemaField[]) => void
+  keyPlaceholder: string
+  valuePlaceholder: string
+  addLabel: string
+}) {
+  const update = (index: number, patch: Partial<SchemaField>) => {
+    onChange(
+      entries.map((entry, current) =>
+        current === index ? { ...entry, ...patch } : entry,
+      ),
+    )
+  }
+
+  return (
+    <div className="lnp-schema">
+      {entries.map((entry, index) => (
+        <div className="lnp-schema__row" key={index}>
+          <Input
+            size="small"
+            value={entry.key}
+            placeholder={keyPlaceholder}
+            onChange={(event) => {
+              update(index, { key: event.target.value })
+            }}
+          />
+          <Input
+            size="small"
+            value={entry.value ?? ''}
+            placeholder={valuePlaceholder}
+            onChange={(event) => {
+              update(index, { value: event.target.value })
+            }}
+          />
+          <Button
+            type="text"
+            size="small"
+            danger
+            aria-label="删除该项"
+            onClick={() => {
+              onChange(entries.filter((_, current) => current !== index))
+            }}
+          >
+            <TrashIcon />
+          </Button>
+        </div>
+      ))}
+
+      <Button
+        size="small"
+        onClick={() => {
+          onChange([...entries, { key: '', value: '' }])
+        }}
+      >
+        {addLabel}
+      </Button>
+    </div>
+  )
+}
+
+function ApiEditor({
+  apis,
+  variables,
+  onChange,
+}: {
+  apis: ApiDefinition[]
+  /** 可选的返回值变量（来自根布局「变量」） */
+  variables: SchemaField[]
+  onChange: (apis: ApiDefinition[]) => void
+}) {
+  const update = (id: string, patch: Partial<ApiDefinition>) => {
+    onChange(
+      apis.map((api) => (api.id === id ? { ...api, ...patch } : api)),
+    )
+  }
+
+  return (
+    <div className="lnp-api-list">
+      {apis.map((api) => (
+        <div className="lnp-api" key={api.id}>
+          <div className="lnp-api__head">
+            <Input
+              size="small"
+              value={api.name}
+              placeholder="方法名，供子组件选择"
+              onChange={(event) => {
+                update(api.id, { name: event.target.value })
+              }}
+            />
+            <Select<ApiMethod>
+              size="small"
+              value={api.method}
+              options={API_METHOD_OPTIONS}
+              getPopupContainer={getFieldPopupContainer}
+              onChange={(value) => {
+                update(api.id, { method: value })
+              }}
+            />
+            <Button
+              type="text"
+              size="small"
+              danger
+              aria-label="删除接口"
+              onClick={() => {
+                onChange(apis.filter((item) => item.id !== api.id))
+              }}
+            >
+              <TrashIcon />
+            </Button>
+          </div>
+
+          <Input.TextArea
+            value={api.url}
+            placeholder="请求 URL，支持 {{变量}}"
+            autoSize={{ minRows: 1, maxRows: 3 }}
+            onChange={(event) => {
+              update(api.id, { url: event.target.value })
+            }}
+          />
+
+          <div className="lnp-api__assign">
+            <Typography.Text type="secondary">
+              返回值赋值给
+            </Typography.Text>
+            <AutoComplete
+              size="small"
+              value={api.resultVariable ?? ''}
+              options={variables
+                .filter((variable) => variable.key.length > 0)
+                .map((variable) => ({ value: variable.key }))}
+              placeholder="变量名（留空不赋值）"
+              style={{ flex: 1 }}
+              getPopupContainer={getFieldPopupContainer}
+              onChange={(value) => {
+                const next = value.trim()
+                update(api.id, {
+                  resultVariable: next.length > 0 ? next : undefined,
+                })
+              }}
+            />
+          </div>
+
+          <Typography.Text type="secondary">查询参数</Typography.Text>
+          <KeyValueEditor
+            entries={api.params}
+            keyPlaceholder="参数名"
+            valuePlaceholder="值，支持 {{变量}}"
+            addLabel="添加参数"
+            onChange={(params) => {
+              update(api.id, { params })
+            }}
+          />
+
+          {api.method !== 'GET' && api.method !== 'DELETE' ? (
+            <Input.TextArea
+              value={api.body ?? ''}
+              placeholder={
+                '请求体 JSON（可选），支持 {{变量}}，例如 {"id":"{{id}}"}'
+              }
+              autoSize={{ minRows: 2, maxRows: 4 }}
+              onChange={(event) => {
+                update(api.id, { body: event.target.value })
+              }}
+            />
+          ) : null}
+        </div>
+      ))}
+
+      <Button
+        size="small"
+        onClick={() => {
+          onChange([
+            ...apis,
+            {
+              id: createId(),
+              name: '',
+              method: 'GET',
+              url: '',
+              params: [],
+            },
+          ])
+        }}
+      >
+        添加接口
+      </Button>
+    </div>
+  )
+}
+
+function RootSettings({ node, onChange }: SettingsProps<RootProps>) {
+  const {
+    direction,
+    gap,
+    background,
+    width,
+    height,
+    alignItems,
+    justifyContent,
+    params,
+    variables,
+    apis,
+  } = node.props
+
+  return (
+    <div className="lnp-settings__root">
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        <Field title="布局方向">
+        <Segmented
+          block
+          options={DIRECTION_OPTIONS}
+          value={direction}
+          onChange={(value) => {
+            if (isFlexDirection(value)) {
+              onChange({ direction: value })
+            }
+          }}
+        />
+      </Field>
+
+      <Field title="间距 gap">
+        <InputNumber
+          min={0}
+          max={48}
+          step={4}
+          value={gap}
+          style={{ width: '100%' }}
+          onChange={(value) => {
+            onChange({ gap: toNonNegativeNumber(value, defaultProps.gap) })
+          }}
+        />
+      </Field>
+
+      <Divider titlePlacement="left" plain style={{ margin: 0 }}>
+        尺寸
+      </Divider>
+
+      <div className="lnp-settings__row">
+        <Field title="宽度（px）">
+          <InputNumber
+            min={0}
+            max={2000}
+            step={10}
+            value={width ?? null}
+            placeholder="自动"
+            style={{ width: '100%' }}
+            onChange={(value) => {
+              onChange({ width: toOptionalNumber(value) })
+            }}
+          />
+        </Field>
+
+        <Field title="高度（px）">
+          <InputNumber
+            min={0}
+            max={2000}
+            step={10}
+            value={height ?? null}
+            placeholder="自动"
+            style={{ width: '100%' }}
+            onChange={(value) => {
+              onChange({ height: toOptionalNumber(value) })
+            }}
+          />
+        </Field>
+      </div>
+
+      <Divider titlePlacement="left" plain style={{ margin: 0 }}>
+        对齐
+      </Divider>
+
+      <div className="lnp-settings__row">
+        <Field title="主轴对齐">
+          <Select<FlexJustify>
+            allowClear
+            placeholder="默认"
+            value={justifyContent}
+            options={JUSTIFY_OPTIONS}
+            popupMatchSelectWidth={false}
+            style={{ width: '100%' }}
+            getPopupContainer={getFieldPopupContainer}
+            onChange={(value) => {
+              onChange({ justifyContent: value })
+            }}
+          />
+        </Field>
+
+        <Field title="交叉轴对齐">
+          <Select<FlexAlign>
+            allowClear
+            placeholder="默认"
+            value={alignItems}
+            options={ALIGN_OPTIONS}
+            popupMatchSelectWidth={false}
+            style={{ width: '100%' }}
+            getPopupContainer={getFieldPopupContainer}
+            onChange={(value) => {
+              onChange({ alignItems: value })
+            }}
+          />
+        </Field>
+      </div>
+
+      <Divider titlePlacement="left" plain style={{ margin: 0 }}>
+        外观
+      </Divider>
+
+      <Field title="背景色">
+        <ColorField
+          value={background}
+          onChange={(value) => {
+            onChange({ background: value })
+          }}
+        />
+      </Field>
+
+      <Divider titlePlacement="left" plain style={{ margin: 0 }}>
+        参数
+      </Divider>
+
+      <Typography.Text type="secondary">
+        可由使用方通过 LayoutPanel 的 params 覆盖默认值；在文字 / 接口中用{' '}
+        {'{{名称}}'} 引用。
+      </Typography.Text>
+
+      <KeyValueEditor
+        entries={params}
+        keyPlaceholder="参数名"
+        valuePlaceholder="默认值"
+        addLabel="添加参数"
+        onChange={(next) => {
+          onChange({ params: next })
+        }}
+      />
+
+      <Divider titlePlacement="left" plain style={{ margin: 0 }}>
+        变量
+      </Divider>
+
+      <KeyValueEditor
+        entries={variables}
+        keyPlaceholder="变量名"
+        valuePlaceholder="变量值"
+        addLabel="添加变量"
+        onChange={(next) => {
+          onChange({ variables: next })
+        }}
+      />
+
+      <Divider titlePlacement="left" plain style={{ margin: 0 }}>
+        接口
+      </Divider>
+
+      <Typography.Text type="secondary">
+        在子组件「交互 → 点击触发接口」中选择；预览中点击组件时调用。
+      </Typography.Text>
+
+        <ApiEditor
+          apis={apis}
+          variables={variables}
+          onChange={(next) => {
+            onChange({ apis: next })
+          }}
+        />
+      </Space>
+    </div>
+  )
+}
+
+export const rootDefinition: LayoutNodeDefinition<RootProps> = {
+  type: 'root',
+  label: '根布局',
+  canHaveChildren: true,
+  defaultProps,
+  style: (node) => buildContainerStyle(node.props),
+  render: ({ node, children, preview }) => (
+    <>
+      {children}
+      {node.children.length === 0 && !preview ? (
+        <div className="lnp-node__empty">
+          空容器 · 点击右上角 + 添加子节点
+        </div>
+      ) : null}
+    </>
+  ),
+  Settings: RootSettings,
+  normalizeProps: (raw) => ({
+    direction: isFlexDirection(raw.direction)
+      ? raw.direction
+      : defaultProps.direction,
+    gap: toNonNegativeNumber(raw.gap, defaultProps.gap),
+    background: toOptionalString(raw.background),
+    width: toOptionalNumber(raw.width),
+    height: toOptionalNumber(raw.height),
+    alignItems: isFlexAlign(raw.alignItems) ? raw.alignItems : undefined,
+    justifyContent: isFlexJustify(raw.justifyContent)
+      ? raw.justifyContent
+      : undefined,
+    params: normalizeEntries(raw.params),
+    variables: normalizeEntries(raw.variables),
+    apis: normalizeApis(raw.apis),
+  }),
+  dropOrientation: (node) =>
+    node.props.direction === 'row' ? 'horizontal' : 'vertical',
+}

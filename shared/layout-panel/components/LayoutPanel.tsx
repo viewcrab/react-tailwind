@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { CSSProperties, DragEvent, MouseEvent } from 'react'
 
+import type { ApiExecutor } from '../api'
 import { DEFAULT_STORAGE_KEY, loadLayout, saveLayout } from '../persistence'
 import {
-  createDefaultChild,
+  createChildNode,
   createDefaultRoot,
   defaultRegistry,
 } from '../registry'
 import type { LayoutRegistry } from '../registry'
+import { buildScope, getRootApis, getRootConfig } from '../rootConfig'
 import {
   duplicateNode,
   findNode,
@@ -16,9 +18,15 @@ import {
   moveNode,
   removeNode,
   reorderNode,
+  updateNode,
   updateNodeProps,
 } from '../tree'
-import type { DropPosition, DropTarget, LayoutNode } from '../types'
+import type {
+  DropPosition,
+  DropTarget,
+  LayoutNode,
+  RootProps,
+} from '../types'
 import LayoutNodeView from './LayoutNodeView'
 import PreviewModal from './PreviewModal'
 import SettingsDrawer from './SettingsDrawer'
@@ -39,6 +47,10 @@ export interface LayoutPanelProps {
   style?: CSSProperties
   /** 展示节点类型角标（演示 / 调试） */
   showMeta?: boolean
+  /** 外部传入的根参数，覆盖根节点参数的默认值 */
+  params?: Record<string, string>
+  /** 自定义接口执行器（默认使用 @shared/http） */
+  apiExecutor?: ApiExecutor
 }
 
 export default function LayoutPanel({
@@ -51,6 +63,8 @@ export default function LayoutPanel({
   className,
   style,
   showMeta = false,
+  params,
+  apiExecutor,
 }: LayoutPanelProps) {
   const [internalRoot, setInternalRoot] = useState<LayoutNode>(() => {
     if (storageKey !== false) {
@@ -63,6 +77,7 @@ export default function LayoutPanel({
   })
 
   const root = value ?? internalRoot
+  const scope = useMemo(() => buildScope(root, params), [root, params])
 
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -96,8 +111,8 @@ export default function LayoutPanel({
     )
   }
 
-  const addChild = (parentId: string) => {
-    const child = createDefaultChild(registry)
+  const addChild = (parentId: string, type: string) => {
+    const child = createChildNode(registry, type)
     if (!child) {
       return
     }
@@ -134,6 +149,29 @@ export default function LayoutPanel({
 
   const updateProps = (id: string, patch: Record<string, unknown>) => {
     const next = updateNodeProps(root, id, patch)
+    if (next !== root) {
+      commit(next)
+    }
+  }
+
+  /** 输入类组件写回根参数：参数不存在时自动创建 */
+  const updateParam = (name: string, value: string) => {
+    const next = updateNode(root, root.id, (node) => {
+      if (node.type !== 'root') {
+        return node
+      }
+      const config = node.props as Partial<RootProps>
+      const params = Array.isArray(config.params) ? config.params : []
+      const exists = params.some((entry) => entry.key === name)
+      const nextParams = exists
+        ? params.map((entry) =>
+            entry.key === name ? { ...entry, value } : entry,
+          )
+        : [...params, { key: name, value }]
+
+      return { ...node, props: { ...node.props, params: nextParams } }
+    })
+
     if (next !== root) {
       commit(next)
     }
@@ -320,6 +358,7 @@ export default function LayoutPanel({
       <LayoutNodeView
         node={root}
         registry={registry}
+        scope={scope}
         isRoot
         readOnly={readOnly}
         showMeta={showMeta}
@@ -331,6 +370,7 @@ export default function LayoutPanel({
         onOpenSettings={setEditingId}
         onPreview={setPreviewId}
         onAddChild={addChild}
+        onParamChange={updateParam}
         onDelete={deleteNode}
         onDuplicate={duplicate}
         onMove={moveSibling}
@@ -344,6 +384,8 @@ export default function LayoutPanel({
         node={editingNode}
         definition={editingDefinition}
         isRoot={Boolean(editingNode && editingNode.id === root.id)}
+        apis={getRootApis(root)}
+        params={getRootConfig(root).params ?? []}
         onChange={updateProps}
         onClose={() => {
           setEditingId(null)
@@ -352,7 +394,10 @@ export default function LayoutPanel({
 
       <PreviewModal
         node={previewNode}
+        root={root}
         registry={registry}
+        runtimeParams={params}
+        executor={apiExecutor}
         onClose={() => {
           setPreviewId(null)
         }}

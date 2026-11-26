@@ -1,5 +1,7 @@
 import type { ComponentType, CSSProperties, ReactNode } from 'react'
 
+import type { VariableScope } from './expression'
+
 /** 节点 props 的统一擦除类型（异构树在运行时共用这一层） */
 export type LayoutNodeProps = Record<string, unknown>
 
@@ -21,6 +23,8 @@ export interface LayoutNodeContext {
   isRoot: boolean
   /** 父节点（根节点为 null / undefined），用于按父级主轴计算尺寸 */
   parent?: LayoutNode | null
+  /** 根作用域（参数 + 变量），用于 {{var}} 插值 */
+  scope?: VariableScope
 }
 
 /** 组件定义里 render 收到的上下文 */
@@ -30,6 +34,8 @@ export interface LayoutNodeRenderContext<P extends object>
   children: ReactNode
   /** 预览渲染时为 true，可据此隐藏仅编辑器需要的提示（如空容器占位） */
   preview?: boolean
+  /** 输入类组件写回根参数：name 为参数名，value 为已处理的值 */
+  onParamChange?: (name: string, value: string) => void
 }
 
 /** 属性表单收到的上下文 */
@@ -37,6 +43,10 @@ export interface SettingsProps<P extends object> {
   node: LayoutNode<P>
   isRoot: boolean
   onChange: (patch: Partial<P>) => void
+  /** 根布局定义的 HTTP 接口，供子组件绑定点击事件 */
+  apis?: ApiDefinition[]
+  /** 根布局参数，供输入框等组件绑定 */
+  params?: SchemaField[]
 }
 
 /**
@@ -111,6 +121,65 @@ export type FlexProps = {
   alignItems?: FlexAlign
   /** 主轴对齐（justify-content） */
   justifyContent?: FlexJustify
+  /** 点击时依次调用的根接口名称列表（在预览中生效） */
+  onClickApis?: string[]
+}
+
+/* ---------- input 组件 ---------- */
+
+export type InputType = 'text' | 'number' | 'password'
+
+export type InputProps = {
+  /** 绑定的根参数名；留空则为本地输入 */
+  binding?: string
+  placeholder?: string
+  inputType?: InputType
+  /** 宽度（px），不设置时撑满可用空间 */
+  width?: number
+}
+
+/* ---------- 根布局配置 ---------- */
+
+/** 参数 / 变量 / 接口查询参数的一项 */
+export interface SchemaField {
+  key: string
+  /** 默认值，支持 {{var}} 插值 */
+  value?: string
+}
+
+export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+/** 根布局上定义的 HTTP 接口 */
+export interface ApiDefinition {
+  id: string
+  /** 方法名，子组件按名称绑定 */
+  name: string
+  method: ApiMethod
+  /** 支持 {{var}} 插值 */
+  url: string
+  /** 查询参数，值支持 {{var}} 插值 */
+  params: SchemaField[]
+  /** 请求体 JSON（非 GET/DELETE），支持 {{var}} 插值 */
+  body?: string
+  /** 调用成功后，把返回值赋值给根作用域中的哪个变量（留空不赋值） */
+  resultVariable?: string
+}
+
+/** 根布局属性：只有布局与配置，没有文字 / 输入内容 */
+export type RootProps = {
+  direction: FlexDirection
+  gap: number
+  background?: string
+  width?: number
+  height?: number
+  alignItems?: FlexAlign
+  justifyContent?: FlexJustify
+  /** 外部参数定义（可由使用者通过 LayoutPanel.params 覆盖） */
+  params: SchemaField[]
+  /** 根作用域变量 */
+  variables: SchemaField[]
+  /** HTTP 接口定义 */
+  apis: ApiDefinition[]
 }
 
 /* ---------- 拖拽 ---------- */

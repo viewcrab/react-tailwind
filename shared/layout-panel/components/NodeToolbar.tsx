@@ -22,9 +22,11 @@ interface NodeToolbarProps {
   isRoot: boolean
   visible: boolean
   canHaveChildren: boolean
+  /** 可添加的子组件类型（不含 root） */
+  childTypes: { type: string; label: string }[]
   onOpenSettings: (id: string) => void
   onPreview: (id: string) => void
-  onAddChild: (id: string) => void
+  onAddChild: (id: string, type: string) => void
   onDelete: (id: string) => void
   onDuplicate: (id: string) => void
   onMove: (id: string, offset: -1 | 1) => void
@@ -45,6 +47,7 @@ export default function NodeToolbar({
   isRoot,
   visible,
   canHaveChildren,
+  childTypes,
   onOpenSettings,
   onPreview,
   onAddChild,
@@ -115,19 +118,31 @@ export default function NodeToolbar({
         </button>
       )}
 
-      {canHaveChildren ? (
-        <button
-          type="button"
-          className="lnp-node__toolbar-btn"
-          aria-label="添加子节点"
-          title="添加子节点"
-          onClick={(event) => {
-            event.stopPropagation()
-            onAddChild(node.id)
+      {canHaveChildren && childTypes.length > 0 ? (
+        <Dropdown
+          trigger={['click']}
+          placement="bottomRight"
+          menu={{
+            items: childTypes.map((item) => ({
+              key: item.type,
+              label: item.label,
+            })),
+            onClick: ({ key, domEvent }) => {
+              domEvent.stopPropagation()
+              onAddChild(node.id, key)
+            },
           }}
         >
-          <PlusIcon />
-        </button>
+          <button
+            type="button"
+            className="lnp-node__toolbar-btn"
+            aria-label="添加子节点"
+            title="添加子节点"
+            aria-haspopup="menu"
+          >
+            <PlusIcon />
+          </button>
+        </Dropdown>
       ) : null}
 
       {isRoot ? null : (
