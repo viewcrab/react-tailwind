@@ -3,6 +3,7 @@ import {
   Input,
   InputNumber,
   Segmented,
+  Select,
   Space,
   Typography,
 } from 'antd'
@@ -109,36 +110,14 @@ function Field({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /**
- * 原生 select：不依赖 antd 弹层，任何环境下都由浏览器渲染下拉，
- * 避免在抽屉 / 滚动容器中出现弹层定位异常。
+ * 把下拉弹层挂到定位过的属性字段内（.lnp-settings__field 设置了 position: relative）。
+ * 避免页面存在缩放 / transform 时，body 级弹层坐标与弹层容器坐标系不一致，
+ * 导致 rc-trigger 残留 -1000vw 之类的离屏定位。
  */
-function NativeSelect<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T | undefined
-  options: { label: string; value: T }[]
-  onChange: (value: T | undefined) => void
-}) {
+function getFieldPopupContainer(triggerNode: HTMLElement): HTMLElement {
   return (
-    <select
-      className="lnp-settings__select"
-      value={value ?? ''}
-      onChange={(event) => {
-        const next = options.find(
-          (option) => option.value === event.target.value,
-        )
-        onChange(next ? next.value : undefined)
-      }}
-    >
-      <option value="">默认</option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+    triggerNode.closest<HTMLElement>('.lnp-settings__field') ??
+    triggerNode.ownerDocument.body
   )
 }
 
@@ -334,9 +313,13 @@ function FlexSettings({ node, isRoot, onChange }: SettingsProps<FlexProps>) {
 
       <div className="lnp-settings__row">
         <Field title="主轴对齐">
-          <NativeSelect<FlexJustify>
+          <Select<FlexJustify>
+            allowClear
+            placeholder="默认"
             value={justifyContent}
             options={JUSTIFY_OPTIONS}
+            popupMatchSelectWidth={false}
+            style={{ width: '100%' }}
             onChange={(value) => {
               onChange({ justifyContent: value })
             }}
@@ -344,12 +327,17 @@ function FlexSettings({ node, isRoot, onChange }: SettingsProps<FlexProps>) {
         </Field>
 
         <Field title="交叉轴对齐">
-          <NativeSelect<FlexAlign>
+          <Select<FlexAlign>
+            allowClear
+            placeholder="默认"
             value={alignItems}
             options={ALIGN_OPTIONS}
+            popupMatchSelectWidth={false}
+            style={{ width: '100%' }}
             onChange={(value) => {
               onChange({ alignItems: value })
             }}
+            getPopupContainer={getFieldPopupContainer}
           />
         </Field>
       </div>
@@ -463,7 +451,7 @@ export const flexDefinition: LayoutNodeDefinition<FlexProps> = {
 
     return style
   },
-  render: ({ node, children }) => {
+  render: ({ node, children, preview }) => {
     const { text, textColor, fontSize } = node.props
     const hasText = typeof text === 'string' && text.length > 0
 
@@ -478,7 +466,8 @@ export const flexDefinition: LayoutNodeDefinition<FlexProps> = {
           </span>
         ) : null}
         {children}
-        {node.children.length === 0 && !hasText ? (
+        {/* 预览时隐藏编辑器专用的空容器提示 */}
+        {node.children.length === 0 && !hasText && !preview ? (
           <div className="lnp-node__empty">
             空容器 · 点击右上角 + 添加子节点
           </div>

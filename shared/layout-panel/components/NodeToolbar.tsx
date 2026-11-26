@@ -7,6 +7,7 @@ import {
   ArrowUpIcon,
   CopyIcon,
   DragIcon,
+  EyeIcon,
   GearIcon,
   MoreIcon,
   PlusIcon,
@@ -22,6 +23,7 @@ interface NodeToolbarProps {
   visible: boolean
   canHaveChildren: boolean
   onOpenSettings: (id: string) => void
+  onPreview: (id: string) => void
   onAddChild: (id: string) => void
   onDelete: (id: string) => void
   onDuplicate: (id: string) => void
@@ -44,6 +46,7 @@ export default function NodeToolbar({
   visible,
   canHaveChildren,
   onOpenSettings,
+  onPreview,
   onAddChild,
   onDelete,
   onDuplicate,
@@ -164,6 +167,19 @@ export default function NodeToolbar({
           onDelete(node.id)
         })
       )}
+
+      <button
+        type="button"
+        className="lnp-node__toolbar-btn"
+        aria-label="预览"
+        title="预览"
+        onClick={(event) => {
+          event.stopPropagation()
+          onPreview(node.id)
+        }}
+      >
+        <EyeIcon />
+      </button>
 
       <button
         type="button"

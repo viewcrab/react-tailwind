@@ -1,6 +1,9 @@
 export { default as LayoutPanel } from './components/LayoutPanel'
 export type { LayoutPanelProps } from './components/LayoutPanel'
 
+export { default as LayoutPreview } from './components/LayoutPreview'
+export type { LayoutPreviewProps } from './components/LayoutPreview'
+
 export {
   createDefaultChild,
   createDefaultRoot,

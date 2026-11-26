@@ -150,7 +150,7 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     expect(within(right).queryByText(/空容器/)).toBeNull()
   })
 
-  it('通过原生控件设置两轴对齐与背景色', async () => {
+  it('通过 antd Select 设置两轴对齐，并通过颜色控件设置背景色', async () => {
     const { container } = renderPanel()
     const left = nodeEl(container, 'left')
 
@@ -159,8 +159,11 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     await screen.findByText('Flex 容器 属性')
 
     const [justifySelect] = screen.getAllByRole('combobox')
-    fireEvent.change(justifySelect, { target: { value: 'center' } })
-    expect(left.style.justifyContent).toBe('center')
+    fireEvent.mouseDown(justifySelect)
+    fireEvent.click(await screen.findByText('居中 center'))
+    await waitFor(() => {
+      expect(left.style.justifyContent).toBe('center')
+    })
 
     const [backgroundInput] = screen.getAllByPlaceholderText(/未设置/)
     fireEvent.change(backgroundInput, { target: { value: '#ff0000' } })
@@ -170,6 +173,40 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     const [alphaRange] = screen.getAllByLabelText('透明度')
     fireEvent.change(alphaRange, { target: { value: '50' } })
     expect(left.style.backgroundColor).toBe('rgba(255, 0, 0, 0.5)')
+  })
+
+  it('点击预览按钮以只读方式展示节点内容', async () => {
+    const tree = makeTree()
+    tree.children[1] = {
+      ...tree.children[1],
+      props: {
+        ...tree.children[1].props,
+        text: '预览文字',
+        background: 'rgba(255, 0, 0, 0.5)',
+      },
+    }
+
+    const { container } = render(
+      <LayoutPanel defaultValue={tree} storageKey={false} />,
+    )
+    const right = nodeEl(container, 'right')
+
+    hover(right)
+    fireEvent.click(within(toolbarOf(right)).getByLabelText('预览'))
+
+    expect(await screen.findByText('Flex 容器 预览')).toBeInTheDocument()
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('预览文字')).toBeInTheDocument()
+    // 预览不带编辑器 UI
+    expect(dialog.querySelector('.lnp-node')).toBeNull()
+    expect(dialog.querySelector('.lnp-node__toolbar')).toBeNull()
+    expect(within(dialog).queryByText(/空容器/)).toBeNull()
+
+    const previewRoot = dialog.querySelector(
+      '[data-preview-node-type="flex"]',
+    ) as HTMLElement
+    expect(previewRoot.style.backgroundColor).toBe('rgba(255, 0, 0, 0.5)')
   })
 
   it('根节点没有拖动 / 更多操作，但可以添加子节点', () => {
@@ -182,6 +219,7 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     expect(within(toolbar).queryByLabelText('拖动排序')).toBeNull()
     expect(within(toolbar).queryByLabelText('删除')).toBeNull()
     expect(within(toolbar).getByLabelText('添加子节点')).toBeInTheDocument()
+    expect(within(toolbar).getByLabelText('预览')).toBeInTheDocument()
     expect(within(toolbar).getByLabelText('设置')).toBeInTheDocument()
   })
 

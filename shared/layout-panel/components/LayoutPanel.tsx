@@ -20,6 +20,7 @@ import {
 } from '../tree'
 import type { DropPosition, DropTarget, LayoutNode } from '../types'
 import LayoutNodeView from './LayoutNodeView'
+import PreviewModal from './PreviewModal'
 import SettingsDrawer from './SettingsDrawer'
 
 import '../layout-panel.css'
@@ -66,6 +67,7 @@ export default function LayoutPanel({
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [previewId, setPreviewId] = useState<string | null>(null)
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null)
 
@@ -297,11 +299,12 @@ export default function LayoutPanel({
     setSelectedId(element?.dataset.nodeId ?? null)
   }
 
-  // 抽屉状态派生自当前树：节点被删除或替换后自动关闭
+  // 抽屉 / 预览状态派生自当前树：节点被删除或替换后自动关闭
   const editingNode = editingId ? findNode(root, editingId) : null
   const editingDefinition = editingNode
     ? registry.get(editingNode.type)
     : undefined
+  const previewNode = previewId ? findNode(root, previewId) : null
 
   return (
     <div
@@ -326,6 +329,7 @@ export default function LayoutPanel({
         draggingId={draggingId}
         dropTarget={dropTarget}
         onOpenSettings={setEditingId}
+        onPreview={setPreviewId}
         onAddChild={addChild}
         onDelete={deleteNode}
         onDuplicate={duplicate}
@@ -343,6 +347,14 @@ export default function LayoutPanel({
         onChange={updateProps}
         onClose={() => {
           setEditingId(null)
+        }}
+      />
+
+      <PreviewModal
+        node={previewNode}
+        registry={registry}
+        onClose={() => {
+          setPreviewId(null)
         }}
       />
     </div>

@@ -28,6 +28,8 @@ export interface LayoutNodeRenderContext<P extends object>
   extends LayoutNodeContext {
   node: LayoutNode<P>
   children: ReactNode
+  /** 预览渲染时为 true，可据此隐藏仅编辑器需要的提示（如空容器占位） */
+  preview?: boolean
 }
 
 /** 属性表单收到的上下文 */

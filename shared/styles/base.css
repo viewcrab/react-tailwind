@@ -1,5 +1,4 @@
-/* 基础重置与全局元素样式，颜色/尺寸全部引用 tokens.css 中的变量
-   放入 base 层，Tailwind utilities 可以按需覆盖 */
+
 @layer base {
 *,
 *::before,
@@ -11,11 +10,7 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
-html,
-body,
-#root {
-  min-height: 100%;
-}
+
 
 body {
   margin: 0;
@@ -98,15 +93,5 @@ svg,
 video {
   display: block;
   max-width: 100%;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
 }
 }

@@ -18,6 +18,7 @@ interface LayoutNodeViewProps {
   draggingId: string | null
   dropTarget: DropTarget | null
   onOpenSettings: (id: string) => void
+  onPreview: (id: string) => void
   onAddChild: (id: string) => void
   onDelete: (id: string) => void
   onDuplicate: (id: string) => void
@@ -41,6 +42,7 @@ export default function LayoutNodeView({
   draggingId,
   dropTarget,
   onOpenSettings,
+  onPreview,
   onAddChild,
   onDelete,
   onDuplicate,
@@ -67,6 +69,7 @@ export default function LayoutNodeView({
       draggingId={draggingId}
       dropTarget={dropTarget}
       onOpenSettings={onOpenSettings}
+      onPreview={onPreview}
       onAddChild={onAddChild}
       onDelete={onDelete}
       onDuplicate={onDuplicate}
@@ -144,6 +147,7 @@ export default function LayoutNodeView({
           visible={hovered || selected || dragging || editingId === node.id}
           canHaveChildren={definition.canHaveChildren}
           onOpenSettings={onOpenSettings}
+          onPreview={onPreview}
           onAddChild={onAddChild}
           onDelete={onDelete}
           onDuplicate={onDuplicate}

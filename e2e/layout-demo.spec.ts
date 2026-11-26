@@ -27,8 +27,12 @@ test('布局面板：悬浮设置、实时修改、添加子节点与持久化',
     .poll(() => left.evaluate((el) => (el as HTMLElement).style.flexDirection))
     .toBe('row')
 
-  // 两轴对齐（原生 select，无弹层定位问题）
-  await page.locator('.lnp-settings__select').first().selectOption('center')
+  // 两轴对齐（antd Select，限定在属性抽屉内，避免命中页面里的其他 Select）
+  await page.locator('.ant-drawer .ant-select').first().click()
+  await page
+    .locator('.ant-select-dropdown')
+    .getByText('居中 center')
+    .click()
   await expect
     .poll(() => left.evaluate((el) => getComputedStyle(el).justifyContent))
     .toBe('center')
@@ -54,6 +58,21 @@ test('布局面板：悬浮设置、实时修改、添加子节点与持久化',
 
   await page.keyboard.press('Escape')
   await expect(page.getByText('Flex 容器 属性')).toBeHidden()
+
+  // 预览：只读展示当前组件内容，不带编辑态 UI
+  await left.hover({ position: { x: 4, y: 4 } })
+  await left
+    .locator(':scope > .lnp-node__toolbar')
+    .getByRole('button', { name: '预览' })
+    .click()
+
+  const previewModal = page.locator('.ant-modal')
+  await expect(previewModal.getByText('Flex 容器 预览')).toBeVisible()
+  await expect(previewModal.getByText('示例文字')).toBeVisible()
+  await expect(previewModal.locator('.lnp-node')).toHaveCount(0)
+
+  await page.keyboard.press('Escape')
+  await expect(previewModal).toBeHidden()
 
   // 空容器添加子节点
   const emptyNode = page.locator('.lnp-node:has(> .lnp-node__empty)').first()

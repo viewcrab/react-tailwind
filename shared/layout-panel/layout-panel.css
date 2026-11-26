@@ -192,6 +192,7 @@
 
   /* ---------- 属性表单 ---------- */
   .lnp-settings__field {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -202,25 +203,6 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
-  }
-
-  /* 原生 select：不依赖弹层，避免抽屉内下拉定位异常 */
-  .lnp-settings__select {
-    width: 100%;
-    height: 32px;
-    padding: 0 var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    color: var(--color-text);
-    font-family: inherit;
-    font-size: var(--text-sm);
-    cursor: pointer;
-  }
-
-  .lnp-settings__select:focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 1px;
   }
 
   /* 原生取色器 + HEX / rgba 输入 + 透明度滑杆 */
@@ -320,6 +302,48 @@
     color: var(--color-text-secondary);
     font-size: var(--text-xs);
     text-align: right;
+  }
+
+  /* ---------- 预览 ---------- */
+  .lnp-preview {
+    max-height: 70vh;
+    overflow: auto;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .lnp-preview__canvas {
+    min-height: 180px;
+    padding: var(--space-6);
+    /* 棋盘格底，便于观察 rgba 透明度 */
+    background-color: var(--color-surface);
+    background-image:
+      linear-gradient(
+        45deg,
+        var(--color-surface-muted) 25%,
+        transparent 25%
+      ),
+      linear-gradient(
+        -45deg,
+        var(--color-surface-muted) 25%,
+        transparent 25%
+      ),
+      linear-gradient(
+        45deg,
+        transparent 75%,
+        var(--color-surface-muted) 75%
+      ),
+      linear-gradient(
+        -45deg,
+        transparent 75%,
+        var(--color-surface-muted) 75%
+      );
+    background-position:
+      0 0,
+      0 6px,
+      6px -6px,
+      -6px 0;
+    background-size: 12px 12px;
   }
 
   /* ---------- 只读 ---------- */

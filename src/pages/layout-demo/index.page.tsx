@@ -1,4 +1,4 @@
-import { Button, Card } from 'antd'
+import { Button, Card, Select } from 'antd'
 import { useState } from 'react'
 
 import {
@@ -61,6 +61,16 @@ export default function LayoutDemoPage() {
         悬浮任意组件框，右上角会出现工具条：齿轮编辑属性，加号添加子节点，
         拖动手柄可排序或移入其他容器。布局默认保存到 localStorage，刷新后自动恢复。
       </p>
+      <Select
+      defaultValue="lucy"
+      style={{ width: 120 }}
+      options={[
+        { value: 'jack', label: 'Jack' },
+        { value: 'lucy', label: 'Lucy' },
+        { value: 'Yiminghe', label: 'yiminghe' },
+        { value: 'disabled', label: 'Disabled', disabled: true },
+      ]}
+    />
 
       <Card
         title="Flex 布局编辑器"
