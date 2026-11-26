@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test'
+
+test('布局面板：悬浮设置、实时修改、添加子节点与持久化', async ({ page }) => {
+  await page.goto('/layout-demo')
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: '自定义布局面板' }),
+  ).toBeVisible()
+
+  const nodes = page.locator('[data-node-id]')
+  await expect(nodes).toHaveCount(5)
+
+  // 悬浮左侧嵌套容器，工具条出现
+  const left = page.locator('.lnp-node:not(.lnp-node--root)').first()
+  await left.hover()
+  await expect(left).toHaveAttribute('data-hovered', 'true')
+
+  const toolbar = left.locator(':scope > .lnp-node__toolbar')
+  await expect(toolbar).toHaveAttribute('data-visible', 'true')
+
+  // 齿轮打开属性抽屉，切换方向为 row
+  await toolbar.getByRole('button', { name: '设置' }).click()
+  await expect(page.getByText('Flex 容器 属性')).toBeVisible()
+
+  await page.getByText('横向 row').click()
+  await expect
+    .poll(() => left.evaluate((el) => (el as HTMLElement).style.flexDirection))
+    .toBe('row')
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByText('Flex 容器 属性')).toBeHidden()
+
+  // 空容器添加子节点
+  const emptyNode = page.locator('.lnp-node:has(> .lnp-node__empty)').first()
+  await emptyNode.hover()
+  await emptyNode
+    .locator(':scope > .lnp-node__toolbar')
+    .getByRole('button', { name: '添加子节点' })
+    .click()
+  await expect(nodes).toHaveCount(6)
+
+  // 删除含子组件的节点会先提示；取消后不删除
+  await left.hover({ position: { x: 4, y: 4 } })
+  await left
+    .locator(':scope > .lnp-node__toolbar')
+    .getByRole('button', { name: '删除' })
+    .click()
+  await expect(page.getByText('删除该组件？')).toBeVisible()
+  await page.getByRole('button', { name: /取\s*消/ }).click()
+  await expect(page.getByText('删除该组件？')).toBeHidden()
+  await expect(nodes).toHaveCount(6)
+
+  // 刷新后仍保留（localStorage）
+  await page.reload()
+  await expect(page.locator('[data-node-id]')).toHaveCount(6)
+
+  // 重置回演示默认树
+  await page.getByRole('button', { name: '重置布局' }).click()
+  await expect(page.locator('[data-node-id]')).toHaveCount(5)
+})

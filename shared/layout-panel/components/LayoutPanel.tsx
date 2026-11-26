@@ -1,0 +1,350 @@
+import { useState } from 'react'
+import type { CSSProperties, DragEvent, MouseEvent } from 'react'
+
+import { DEFAULT_STORAGE_KEY, loadLayout, saveLayout } from '../persistence'
+import {
+  createDefaultChild,
+  createDefaultRoot,
+  defaultRegistry,
+} from '../registry'
+import type { LayoutRegistry } from '../registry'
+import {
+  duplicateNode,
+  findNode,
+  insertChild,
+  isDescendant,
+  moveNode,
+  removeNode,
+  reorderNode,
+  updateNodeProps,
+} from '../tree'
+import type { DropPosition, DropTarget, LayoutNode } from '../types'
+import LayoutNodeView from './LayoutNodeView'
+import SettingsDrawer from './SettingsDrawer'
+
+import '../layout-panel.css'
+
+export interface LayoutPanelProps {
+  /** 受控布局树；传入后由父级负责更新 */
+  value?: LayoutNode
+  /** 非受控初始值；localStorage 有数据时优先恢复存储值 */
+  defaultValue?: LayoutNode
+  onChange?: (next: LayoutNode) => void
+  /** localStorage key；false 关闭持久化 */
+  storageKey?: string | false
+  registry?: LayoutRegistry
+  readOnly?: boolean
+  className?: string
+  style?: CSSProperties
+  /** 展示节点类型角标（演示 / 调试） */
+  showMeta?: boolean
+}
+
+export default function LayoutPanel({
+  value,
+  defaultValue,
+  onChange,
+  storageKey = DEFAULT_STORAGE_KEY,
+  registry = defaultRegistry,
+  readOnly = false,
+  className,
+  style,
+  showMeta = false,
+}: LayoutPanelProps) {
+  const [internalRoot, setInternalRoot] = useState<LayoutNode>(() => {
+    if (storageKey !== false) {
+      const stored = loadLayout(storageKey, registry)
+      if (stored) {
+        return stored
+      }
+    }
+    return defaultValue ?? createDefaultRoot(registry)
+  })
+
+  const root = value ?? internalRoot
+
+  const [hoveredId, setHoveredId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null)
+
+  const canAcceptChildren = (node: LayoutNode): boolean =>
+    registry.get(node.type)?.canHaveChildren ?? false
+
+  const commit = (next: LayoutNode) => {
+    if (value === undefined) {
+      setInternalRoot(next)
+    }
+    if (storageKey !== false) {
+      saveLayout(storageKey, next)
+    }
+    onChange?.(next)
+  }
+
+  const pruneSelection = (next: LayoutNode) => {
+    setSelectedId((current) =>
+      current && findNode(next, current) ? current : null,
+    )
+    setEditingId((current) =>
+      current && findNode(next, current) ? current : null,
+    )
+    setHoveredId((current) =>
+      current && findNode(next, current) ? current : null,
+    )
+  }
+
+  const addChild = (parentId: string) => {
+    const child = createDefaultChild(registry)
+    if (!child) {
+      return
+    }
+    const next = insertChild(root, parentId, child)
+    if (next === root) {
+      return
+    }
+    commit(next)
+    setSelectedId(child.id)
+  }
+
+  const deleteNode = (id: string) => {
+    const next = removeNode(root, id)
+    if (next === root) {
+      return
+    }
+    commit(next)
+    pruneSelection(next)
+  }
+
+  const duplicate = (id: string) => {
+    const next = duplicateNode(root, id)
+    if (next !== root) {
+      commit(next)
+    }
+  }
+
+  const moveSibling = (id: string, offset: -1 | 1) => {
+    const next = reorderNode(root, id, offset)
+    if (next !== root) {
+      commit(next)
+    }
+  }
+
+  const updateProps = (id: string, patch: Record<string, unknown>) => {
+    const next = updateNodeProps(root, id, patch)
+    if (next !== root) {
+      commit(next)
+    }
+  }
+
+  const resolveDropPosition = (
+    target: LayoutNode,
+    targetIsRoot: boolean,
+    rect: DOMRect,
+    clientX: number,
+    clientY: number,
+  ): DropPosition => {
+    // 根节点没有兄弟，只能落到内部
+    if (targetIsRoot) {
+      return 'inside'
+    }
+
+    const definition = registry.get(target.type)
+    const orientation = definition?.dropOrientation?.(target) ?? 'vertical'
+    const size = orientation === 'horizontal' ? rect.width : rect.height
+    const offset =
+      orientation === 'horizontal' ? clientX - rect.left : clientY - rect.top
+    const ratio = size > 0 ? offset / size : 0.5
+
+    if (!canAcceptChildren(target)) {
+      return ratio < 0.5 ? 'before' : 'after'
+    }
+    if (ratio < 0.25) {
+      return 'before'
+    }
+    if (ratio > 0.75) {
+      return 'after'
+    }
+    return 'inside'
+  }
+
+  const handleDragStart = (id: string, event: DragEvent<HTMLElement>) => {
+    setDraggingId(id)
+    setDropTarget(null)
+
+    const dataTransfer = event.dataTransfer
+    if (dataTransfer) {
+      dataTransfer.effectAllowed = 'move'
+      try {
+        dataTransfer.setData('text/plain', id)
+      } catch {
+        // 部分环境（如测试桩）不支持
+      }
+    }
+
+    const wrapper = event.currentTarget.closest<HTMLElement>('[data-node-id]')
+    if (
+      wrapper &&
+      dataTransfer &&
+      typeof dataTransfer.setDragImage === 'function'
+    ) {
+      try {
+        dataTransfer.setDragImage(wrapper, 16, 16)
+      } catch {
+        // 忽略
+      }
+    }
+  }
+
+  const handleDragOver = (id: string, event: DragEvent<HTMLElement>) => {
+    if (!draggingId) {
+      return
+    }
+    if (draggingId === id || isDescendant(root, draggingId, id)) {
+      // 非法目标：清掉上一次的落点提示
+      setDropTarget((current) => (current ? null : current))
+      return
+    }
+
+    const target = findNode(root, id)
+    if (!target) {
+      return
+    }
+
+    event.preventDefault()
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move'
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect()
+    const position = resolveDropPosition(
+      target,
+      id === root.id,
+      rect,
+      event.clientX,
+      event.clientY,
+    )
+    setDropTarget((current) =>
+      current && current.id === id && current.position === position
+        ? current
+        : { id, position },
+    )
+  }
+
+  const handleDrop = (id: string, event: DragEvent<HTMLElement>) => {
+    event.preventDefault()
+
+    const target = findNode(root, id)
+    const rect = event.currentTarget.getBoundingClientRect()
+
+    let sourceId = draggingId
+    if (!sourceId && event.dataTransfer) {
+      try {
+        sourceId = event.dataTransfer.getData('text/plain') || null
+      } catch {
+        sourceId = null
+      }
+    }
+
+    const position = target
+      ? resolveDropPosition(target, id === root.id, rect, event.clientX, event.clientY)
+      : 'inside'
+
+    setDraggingId(null)
+    setDropTarget(null)
+
+    if (!sourceId || !target || sourceId === id) {
+      return
+    }
+
+    const next = moveNode(root, sourceId, id, position, canAcceptChildren)
+    if (next !== root) {
+      commit(next)
+    }
+  }
+
+  const handleDragEnd = () => {
+    setDraggingId(null)
+    setDropTarget(null)
+  }
+
+  const handleMouseMove = (event: MouseEvent<HTMLDivElement>) => {
+    if (readOnly) {
+      return
+    }
+    const target = event.target
+    if (!(target instanceof Element)) {
+      return
+    }
+    const element = target.closest<HTMLElement>('[data-node-id]')
+    const id = element?.dataset.nodeId ?? null
+    setHoveredId((current) => (current === id ? current : id))
+  }
+
+  const handleMouseLeave = () => {
+    setHoveredId(null)
+  }
+
+  const handleClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (readOnly) {
+      return
+    }
+    const target = event.target
+    if (!(target instanceof Element)) {
+      return
+    }
+    const element = target.closest<HTMLElement>('[data-node-id]')
+    setSelectedId(element?.dataset.nodeId ?? null)
+  }
+
+  // 抽屉状态派生自当前树：节点被删除或替换后自动关闭
+  const editingNode = editingId ? findNode(root, editingId) : null
+  const editingDefinition = editingNode
+    ? registry.get(editingNode.type)
+    : undefined
+
+  return (
+    <div
+      className={['lnp-root', className].filter(Boolean).join(' ')}
+      style={style}
+      role="group"
+      aria-label="自定义布局面板"
+      data-readonly={readOnly ? 'true' : undefined}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      onClick={handleClick}
+    >
+      <LayoutNodeView
+        node={root}
+        registry={registry}
+        isRoot
+        readOnly={readOnly}
+        showMeta={showMeta}
+        hoveredId={hoveredId}
+        selectedId={selectedId}
+        editingId={editingId}
+        draggingId={draggingId}
+        dropTarget={dropTarget}
+        onOpenSettings={setEditingId}
+        onAddChild={addChild}
+        onDelete={deleteNode}
+        onDuplicate={duplicate}
+        onMove={moveSibling}
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+        onDragEnd={handleDragEnd}
+      />
+
+      <SettingsDrawer
+        node={editingNode}
+        definition={editingDefinition}
+        isRoot={Boolean(editingNode && editingNode.id === root.id)}
+        onChange={updateProps}
+        onClose={() => {
+          setEditingId(null)
+        }}
+      />
+    </div>
+  )
+}

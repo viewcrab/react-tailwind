@@ -1,0 +1,213 @@
+/**
+ * 自定义布局面板样式。
+ * 全部引用 shared/styles/tokens.css 的变量，深浅主题自动跟随；
+ * 放入 components 层，Tailwind utilities 仍可覆盖。
+ */
+@layer components {
+  .lnp-root {
+    width: 100%;
+  }
+
+  .lnp-node {
+    position: relative;
+    min-width: 0;
+    min-height: 3.25rem;
+    padding: var(--space-2);
+    border-radius: var(--radius-md);
+    outline: 1px dashed transparent;
+    outline-offset: -1px;
+    transition:
+      outline-color var(--duration-fast) ease,
+      background-color var(--duration-fast) ease;
+  }
+
+  .lnp-node:not(.lnp-node--root) {
+    background: color-mix(
+      in srgb,
+      var(--color-surface-muted) 55%,
+      transparent
+    );
+  }
+
+  .lnp-node--root {
+    min-height: 18rem;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .lnp-node[data-hovered='true'] {
+    outline-color: var(--color-primary);
+    outline-style: dashed;
+    background: color-mix(in srgb, var(--color-primary) 4%, transparent);
+  }
+
+  .lnp-node[data-selected='true'] {
+    outline-color: var(--color-primary);
+    outline-style: solid;
+  }
+
+  .lnp-node[data-dragging='true'] {
+    opacity: 0.45;
+  }
+
+  /* ---------- 空容器占位 ---------- */
+  .lnp-node__empty {
+    display: grid;
+    flex: 1 1 auto;
+    place-items: center;
+    min-height: var(--space-12);
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-tertiary);
+    font-size: var(--text-xs);
+    user-select: none;
+    pointer-events: none;
+  }
+
+  /* ---------- 节点角标（演示 / 调试） ---------- */
+  .lnp-node__meta {
+    position: absolute;
+    bottom: 2px;
+    left: 6px;
+    color: var(--color-text-tertiary);
+    font-size: 10px;
+    line-height: 1.4;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  /* ---------- 右上角工具条 ---------- */
+  .lnp-node__toolbar {
+    position: absolute;
+    top: var(--space-1);
+    right: var(--space-1);
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity var(--duration-fast) ease;
+  }
+
+  .lnp-node__toolbar[data-visible='true'] {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .lnp-node__toolbar-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .lnp-node__toolbar-btn:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-primary);
+  }
+
+  .lnp-node__toolbar-btn:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+  }
+
+  .lnp-node__toolbar-btn--danger:hover {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+  }
+
+  .lnp-node__toolbar-btn--drag {
+    cursor: grab;
+  }
+
+  .lnp-node__toolbar-btn--drag:active {
+    cursor: grabbing;
+  }
+
+  /* ---------- 拖拽落点提示 ---------- */
+  .lnp-drop-line {
+    position: absolute;
+    right: 4px;
+    left: 4px;
+    z-index: 6;
+    height: 3px;
+    border-radius: var(--radius-full);
+    background: var(--color-primary);
+    pointer-events: none;
+  }
+
+  .lnp-drop-line--before {
+    top: -2px;
+  }
+
+  .lnp-drop-line--after {
+    bottom: -2px;
+  }
+
+  .lnp-drop-inside {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    border: 2px dashed var(--color-primary);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+    pointer-events: none;
+  }
+
+  /* ---------- 未知组件类型 ---------- */
+  .lnp-node--unknown {
+    border: 1px dashed var(--color-danger);
+    color: var(--color-danger);
+  }
+
+  .lnp-node__unknown {
+    font-size: var(--text-sm);
+  }
+
+  /* ---------- 属性表单 ---------- */
+  .lnp-settings__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  /* ---------- 只读 ---------- */
+  .lnp-root[data-readonly='true'] .lnp-node {
+    outline-color: transparent;
+  }
+
+  /* ---------- 窄屏 ---------- */
+  @media (max-width: 640px) {
+    .lnp-node {
+      padding: var(--space-1);
+    }
+
+    .lnp-node--root {
+      padding: var(--space-3);
+      min-height: 14rem;
+    }
+
+    .lnp-node__toolbar-btn {
+      width: 28px;
+      height: 28px;
+    }
+  }
+}
