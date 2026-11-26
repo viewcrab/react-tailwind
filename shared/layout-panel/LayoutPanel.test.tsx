@@ -150,6 +150,28 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     expect(within(right).queryByText(/空容器/)).toBeNull()
   })
 
+  it('通过原生控件设置两轴对齐与背景色', async () => {
+    const { container } = renderPanel()
+    const left = nodeEl(container, 'left')
+
+    hover(left)
+    fireEvent.click(within(toolbarOf(left)).getByLabelText('设置'))
+    await screen.findByText('Flex 容器 属性')
+
+    const [justifySelect] = screen.getAllByRole('combobox')
+    fireEvent.change(justifySelect, { target: { value: 'center' } })
+    expect(left.style.justifyContent).toBe('center')
+
+    const [backgroundInput] = screen.getAllByPlaceholderText(/未设置/)
+    fireEvent.change(backgroundInput, { target: { value: '#ff0000' } })
+    expect(left.style.backgroundColor).toMatch(/#ff0000|rgb\(255, 0, 0\)/)
+
+    // 透明度滑杆输出 rgba
+    const [alphaRange] = screen.getAllByLabelText('透明度')
+    fireEvent.change(alphaRange, { target: { value: '50' } })
+    expect(left.style.backgroundColor).toBe('rgba(255, 0, 0, 0.5)')
+  })
+
   it('根节点没有拖动 / 更多操作，但可以添加子节点', () => {
     const { container } = renderPanel()
     const root = nodeEl(container, 'root')

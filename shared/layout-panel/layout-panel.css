@@ -204,6 +204,124 @@
     gap: var(--space-3);
   }
 
+  /* 原生 select：不依赖弹层，避免抽屉内下拉定位异常 */
+  .lnp-settings__select {
+    width: 100%;
+    height: 32px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .lnp-settings__select:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+  }
+
+  /* 原生取色器 + HEX / rgba 输入 + 透明度滑杆 */
+  .lnp-settings__color {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .lnp-settings__color-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  /* 棋盘格底，用于展示 rgba 透明度 */
+  .lnp-settings__color-preview {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-surface);
+    background-image:
+      linear-gradient(45deg, var(--color-border) 25%, transparent 25%),
+      linear-gradient(-45deg, var(--color-border) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, var(--color-border) 75%),
+      linear-gradient(-45deg, transparent 75%, var(--color-border) 75%);
+    background-position:
+      0 0,
+      0 4px,
+      4px -4px,
+      -4px 0;
+    background-size: 8px 8px;
+  }
+
+  .lnp-settings__color-preview-inner {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .lnp-settings__color-input {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 2px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  .lnp-settings__color-text {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+
+  .lnp-settings__color-text::placeholder {
+    color: var(--color-text-tertiary);
+  }
+
+  .lnp-settings__color-text:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+  }
+
+  .lnp-settings__color-alpha {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .lnp-settings__color-range {
+    flex: 1;
+    min-width: 0;
+    height: 16px;
+    accent-color: var(--color-primary);
+    cursor: pointer;
+  }
+
+  .lnp-settings__color-alpha-value {
+    flex: none;
+    width: 34px;
+    color: var(--color-text-secondary);
+    font-size: var(--text-xs);
+    text-align: right;
+  }
+
   /* ---------- 只读 ---------- */
   .lnp-root[data-readonly='true'] .lnp-node {
     outline-color: transparent;

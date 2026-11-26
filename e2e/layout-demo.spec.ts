@@ -27,6 +27,27 @@ test('布局面板：悬浮设置、实时修改、添加子节点与持久化',
     .poll(() => left.evaluate((el) => (el as HTMLElement).style.flexDirection))
     .toBe('row')
 
+  // 两轴对齐（原生 select，无弹层定位问题）
+  await page.locator('.lnp-settings__select').first().selectOption('center')
+  await expect
+    .poll(() => left.evaluate((el) => getComputedStyle(el).justifyContent))
+    .toBe('center')
+
+  // 背景色（原生取色器 + HEX 输入）
+  await page.locator('.lnp-settings__color-text').first().fill('#ff0000')
+  await expect
+    .poll(() => left.evaluate((el) => getComputedStyle(el).backgroundColor))
+    .toBe('rgb(255, 0, 0)')
+
+  // rgba 透明度
+  await page
+    .locator('.lnp-settings__color-text')
+    .first()
+    .fill('rgba(255, 0, 0, 0.5)')
+  await expect
+    .poll(() => left.evaluate((el) => getComputedStyle(el).backgroundColor))
+    .toBe('rgba(255, 0, 0, 0.5)')
+
   // 直接输入文字
   await page.getByPlaceholder('留空则不显示文字').fill('示例文字')
   await expect(left.getByText('示例文字')).toBeVisible()
