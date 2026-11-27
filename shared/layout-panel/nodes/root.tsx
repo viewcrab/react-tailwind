@@ -496,6 +496,7 @@ export const rootDefinition: LayoutNodeDefinition<RootProps> = {
   type: 'root',
   label: '根布局',
   canHaveChildren: true,
+  resizable: true,
   defaultProps,
   style: (node) => buildContainerStyle(node.props),
   render: ({ node, children, preview }) => (

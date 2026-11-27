@@ -129,3 +129,48 @@ test('右键查看组件层级并选中父级', async ({ page }) => {
     left.locator(':scope > .lnp-node__toolbar'),
   ).toHaveAttribute('data-visible', 'true')
 })
+
+test('拖动缩放手柄修改 flex 宽高', async ({ page }) => {
+  await page.goto('/layout-demo')
+
+  const left = page.locator('.lnp-node:not(.lnp-node--root)').first()
+  await left.click()
+
+  const handle = left.locator(':scope > .lnp-node__resize-handle')
+  await expect(handle).toBeVisible()
+
+  const before = await left.boundingBox()
+  const handleBox = await handle.boundingBox()
+  if (!before || !handleBox) {
+    throw new Error('无法获取节点或手柄尺寸')
+  }
+
+  await page.mouse.move(
+    handleBox.x + handleBox.width / 2,
+    handleBox.y + handleBox.height / 2,
+  )
+  await page.mouse.down()
+  await page.mouse.move(
+    handleBox.x + handleBox.width / 2 + 60,
+    handleBox.y + handleBox.height / 2 + 40,
+    { steps: 5 },
+  )
+  await page.mouse.up()
+
+  const after = await left.boundingBox()
+  expect(after).not.toBeNull()
+  expect(after!.width).toBeGreaterThan(before.width + 30)
+  expect(after!.height).toBeGreaterThan(before.height + 20)
+
+  // 属性面板同步显示新的宽度
+  await left
+    .locator(':scope > .lnp-node__toolbar')
+    .getByRole('button', { name: '设置' })
+    .click()
+  const widthField = page
+    .locator('.lnp-settings__field')
+    .filter({ hasText: '宽度（px）' })
+    .locator('input')
+  const widthValue = Number(await widthField.inputValue())
+  expect(widthValue).toBeGreaterThan(before.width + 30)
+})

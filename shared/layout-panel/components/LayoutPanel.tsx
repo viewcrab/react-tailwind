@@ -171,6 +171,17 @@ export default function LayoutPanel({
     }
   }
 
+  /** 拖拽手柄调整节点宽高 */
+  const resizeNode = (
+    id: string,
+    size: { width: number; height: number },
+  ) => {
+    const next = updateNodeProps(root, id, size)
+    if (next !== root) {
+      commit(next)
+    }
+  }
+
   /** 输入类组件写回根参数：参数不存在时自动创建 */
   const updateParam = (name: string, value: string) => {
     const base = rootRef.current
@@ -446,6 +457,7 @@ export default function LayoutPanel({
         onPreview={setPreviewId}
         onAddChild={addChild}
         onParamChange={updateParam}
+        onResizeNode={resizeNode}
         onDelete={deleteNode}
         onDuplicate={duplicate}
         onMove={moveSibling}

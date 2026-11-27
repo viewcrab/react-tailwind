@@ -1,4 +1,7 @@
-import type { DragEvent } from 'react'
+import type {
+  DragEvent,
+  PointerEvent as ReactPointerEvent,
+} from 'react'
 
 import type { VariableScope } from '../expression'
 import type { LayoutRegistry } from '../registry'
@@ -24,6 +27,8 @@ interface LayoutNodeViewProps {
   onPreview: (id: string) => void
   onAddChild: (id: string, type: string) => void
   onParamChange?: (name: string, value: string) => void
+  /** 拖动缩放手柄修改节点宽高 */
+  onResizeNode?: (id: string, size: { width: number; height: number }) => void
   onDelete: (id: string) => void
   onDuplicate: (id: string) => void
   onMove: (id: string, offset: -1 | 1) => void
@@ -50,6 +55,7 @@ export default function LayoutNodeView({
   onPreview,
   onAddChild,
   onParamChange,
+  onResizeNode,
   onDelete,
   onDuplicate,
   onMove,
@@ -83,6 +89,7 @@ export default function LayoutNodeView({
       onPreview={onPreview}
       onAddChild={onAddChild}
       onParamChange={onParamChange}
+      onResizeNode={onResizeNode}
       onDelete={onDelete}
       onDuplicate={onDuplicate}
       onMove={onMove}
@@ -126,6 +133,48 @@ export default function LayoutNodeView({
     onDrop(node.id, event)
   }
 
+  /** 拖动右下角手柄调整宽高 */
+  const handleResizeStart = (event: ReactPointerEvent<HTMLElement>) => {
+    if (readOnly || !onResizeNode) {
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+
+    const wrapper = event.currentTarget.closest<HTMLElement>('[data-node-id]')
+    if (!wrapper) {
+      return
+    }
+
+    const rect = wrapper.getBoundingClientRect()
+    const startX = event.clientX
+    const startY = event.clientY
+    const startWidth = rect.width
+    const startHeight = rect.height
+
+    const handleMove = (moveEvent: globalThis.PointerEvent) => {
+      moveEvent.preventDefault()
+      const width = Math.max(
+        16,
+        Math.round(startWidth + moveEvent.clientX - startX),
+      )
+      const height = Math.max(
+        16,
+        Math.round(startHeight + moveEvent.clientY - startY),
+      )
+      onResizeNode(node.id, { width, height })
+    }
+    const handleEnd = () => {
+      window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('pointerup', handleEnd)
+      window.removeEventListener('pointercancel', handleEnd)
+    }
+
+    window.addEventListener('pointermove', handleMove)
+    window.addEventListener('pointerup', handleEnd)
+    window.addEventListener('pointercancel', handleEnd)
+  }
+
   return (
     <div
       className={[
@@ -149,6 +198,16 @@ export default function LayoutNodeView({
 
       {showMeta ? (
         <span className="lnp-node__meta">{definition.label}</span>
+      ) : null}
+
+      {selected && !readOnly && definition.resizable && onResizeNode ? (
+        <span
+          className="lnp-node__resize-handle"
+          role="separator"
+          aria-label="拖动调整宽高"
+          title="拖动调整宽高"
+          onPointerDown={handleResizeStart}
+        />
       ) : null}
 
       {readOnly ? null : (

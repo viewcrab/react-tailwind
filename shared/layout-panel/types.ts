@@ -89,6 +89,8 @@ export interface LayoutNodeDefinition<P extends object = LayoutNodeProps> {
    * 组件自身处理点击时（如 button）设为 false，避免重复触发。
    */
   clickBinding?: boolean
+  /** 选中后是否显示拖拽缩放手柄（组件支持 width / height 时使用） */
+  resizable?: boolean
 }
 
 /* ---------- flex 组件 ---------- */

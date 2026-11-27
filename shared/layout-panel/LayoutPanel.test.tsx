@@ -815,6 +815,29 @@ describe('输入框组件', () => {
   })
 })
 
+describe('拖拽缩放', () => {
+  it('拖动缩放手柄修改宽高', () => {
+    const onChange = vi.fn()
+    const { container } = renderPanel({ onChange })
+    const left = nodeEl(container, 'left')
+    activateNode(left)
+
+    const handle = left.querySelector('.lnp-node__resize-handle')
+    expect(handle).not.toBeNull()
+
+    fireEvent.pointerDown(handle as HTMLElement, {
+      clientX: 100,
+      clientY: 100,
+    })
+    fireEvent.pointerMove(window, { clientX: 260, clientY: 180 })
+    fireEvent.pointerUp(window)
+
+    const nextRoot = onChange.mock.lastCall?.[0] as LayoutNode
+    expect(nextRoot.children[0].props.width).toBe(160)
+    expect(nextRoot.children[0].props.height).toBe(80)
+  })
+})
+
 describe('按钮组件', () => {
   it('通过添加菜单创建按钮组件', async () => {
     const { container } = renderPanel()
