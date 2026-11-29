@@ -21,6 +21,8 @@ describe('flexDefinition.style', () => {
     expect(style.height).toBeUndefined()
     expect(style.alignItems).toBeUndefined()
     expect(style.justifyContent).toBeUndefined()
+    expect(style.overflowX).toBeUndefined()
+    expect(style.overflowY).toBeUndefined()
     expect(style.flex).toBe('1 1 0%')
   })
 
@@ -32,6 +34,8 @@ describe('flexDefinition.style', () => {
         height: 100,
         alignItems: 'center',
         justifyContent: 'space-between',
+        overflowX: 'auto',
+        overflowY: 'hidden',
       }),
       { isRoot: false, parent: makeNode({ direction: 'row' }) },
     )
@@ -42,6 +46,24 @@ describe('flexDefinition.style', () => {
     expect(style.minHeight).toBe(0)
     expect(style.alignItems).toBe('center')
     expect(style.justifyContent).toBe('space-between')
+    expect(style.overflowX).toBe('auto')
+    expect(style.overflowY).toBe('hidden')
+  })
+
+  it('宽高支持 % / rem 等单位', () => {
+    const style = flexDefinition.style!(
+      makeNode({
+        width: 50,
+        widthUnit: '%',
+        height: 10,
+        heightUnit: 'rem',
+      }),
+      { isRoot: false, parent: makeNode({ direction: 'row' }) },
+    )
+
+    expect(style.width).toBe('50%')
+    expect(style.height).toBe('10rem')
+    expect(style.flex).toBe('0 0 50%')
   })
 
   it('父级为 row 时 width 作为固定主轴尺寸', () => {
@@ -136,6 +158,8 @@ describe('flexDefinition.normalizeProps', () => {
       height: 'oops',
       alignItems: 'center',
       justifyContent: 'space-between',
+      overflowX: 'auto',
+      overflowY: 'bad',
     })
 
     expect(props).toEqual({
@@ -150,6 +174,8 @@ describe('flexDefinition.normalizeProps', () => {
       height: undefined,
       alignItems: 'center',
       justifyContent: 'space-between',
+      overflowX: 'auto',
+      overflowY: undefined,
       onClickApis: undefined,
     })
   })

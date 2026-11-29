@@ -1,15 +1,26 @@
 import type { CSSProperties } from 'react'
 
-import type { FlexAlign, FlexDirection, FlexJustify } from './types'
+import { formatSize } from './size'
+import type {
+  FlexAlign,
+  FlexDirection,
+  FlexJustify,
+  OverflowValue,
+  SizeUnit,
+} from './types'
 
 export interface ContainerStyleProps {
   direction: FlexDirection
   gap: number
   background?: string
   width?: number
+  widthUnit?: SizeUnit
   height?: number
+  heightUnit?: SizeUnit
   alignItems?: FlexAlign
   justifyContent?: FlexJustify
+  overflowX?: OverflowValue
+  overflowY?: OverflowValue
 }
 
 /** flex / root 共用的容器布局样式 */
@@ -19,9 +30,13 @@ export function buildContainerStyle(props: ContainerStyleProps): CSSProperties {
     gap,
     background,
     width,
+    widthUnit,
     height,
+    heightUnit,
     alignItems,
     justifyContent,
+    overflowX,
+    overflowY,
   } = props
 
   const style: CSSProperties = {
@@ -43,11 +58,19 @@ export function buildContainerStyle(props: ContainerStyleProps): CSSProperties {
     style.backgroundColor = background
   }
   if (width !== undefined) {
-    style.width = width
+    style.width = formatSize(width, widthUnit)
   }
   if (height !== undefined) {
-    style.height = height
+    style.height = formatSize(height, heightUnit)
     // 覆盖 .lnp-node 的 min-height，保证显式高度生效
+    style.minHeight = 0
+  }
+  if (overflowX) {
+    style.overflowX = overflowX
+  }
+  if (overflowY) {
+    style.overflowY = overflowY
+    // 允许 flex 子项收缩，否则内容会把容器撑开而不是滚动
     style.minHeight = 0
   }
 

@@ -15,13 +15,16 @@ import {
   ColorField,
   Field,
   getFieldPopupContainer,
+  SizeInput,
 } from '../components/Fields'
 import { buildContainerStyle } from '../containerStyle'
+import { isSizeUnit } from '../size'
 import { TrashIcon } from '../icons'
 import {
   isFlexAlign,
   isFlexDirection,
   isFlexJustify,
+  isOverflowValue,
   toNonNegativeNumber,
   toOptionalNumber,
   toOptionalString,
@@ -31,6 +34,7 @@ import {
   API_METHOD_OPTIONS,
   DIRECTION_OPTIONS,
   JUSTIFY_OPTIONS,
+  OVERFLOW_OPTIONS,
 } from '../options'
 import { createId } from '../tree'
 import type {
@@ -40,6 +44,7 @@ import type {
   FlexAlign,
   FlexJustify,
   LayoutNodeDefinition,
+  OverflowValue,
   RootProps,
   SchemaField,
   SettingsProps,
@@ -153,7 +158,6 @@ function KeyValueEditor({
       {entries.map((entry, index) => (
         <div className="lnp-schema__row" key={index}>
           <Input
-            size="small"
             value={entry.key}
             placeholder={keyPlaceholder}
             onChange={(event) => {
@@ -161,7 +165,6 @@ function KeyValueEditor({
             }}
           />
           <Input
-            size="small"
             value={entry.value ?? ''}
             placeholder={valuePlaceholder}
             onChange={(event) => {
@@ -170,7 +173,6 @@ function KeyValueEditor({
           />
           <Button
             type="text"
-            size="small"
             danger
             aria-label="删除该项"
             onClick={() => {
@@ -183,7 +185,6 @@ function KeyValueEditor({
       ))}
 
       <Button
-        size="small"
         onClick={() => {
           onChange([...entries, { key: '', value: '' }])
         }}
@@ -216,7 +217,6 @@ function ApiEditor({
         <div className="lnp-api" key={api.id}>
           <div className="lnp-api__head">
             <Input
-              size="small"
               value={api.name}
               placeholder="方法名，供子组件选择"
               onChange={(event) => {
@@ -224,7 +224,6 @@ function ApiEditor({
               }}
             />
             <Select<ApiMethod>
-              size="small"
               value={api.method}
               options={API_METHOD_OPTIONS}
               getPopupContainer={getFieldPopupContainer}
@@ -234,7 +233,6 @@ function ApiEditor({
             />
             <Button
               type="text"
-              size="small"
               danger
               aria-label="删除接口"
               onClick={() => {
@@ -262,7 +260,6 @@ function ApiEditor({
             {(api.resultMappings ?? []).map((mapping, index) => (
               <div className="lnp-schema__row" key={index}>
                 <Input
-                  size="small"
                   value={mapping.field}
                   placeholder="返回字段，如 data.name"
                   onChange={(event) => {
@@ -276,7 +273,6 @@ function ApiEditor({
                   }}
                 />
                 <AutoComplete
-                  size="small"
                   value={mapping.variable}
                   options={variables
                     .filter((variable) => variable.key.length > 0)
@@ -296,7 +292,6 @@ function ApiEditor({
                 />
                 <Button
                   type="text"
-                  size="small"
                   danger
                   aria-label="删除字段映射"
                   onClick={() => {
@@ -314,7 +309,6 @@ function ApiEditor({
             ))}
 
             <Button
-              size="small"
               onClick={() => {
                 update(api.id, {
                   resultMappings: [
@@ -338,7 +332,6 @@ function ApiEditor({
               进入时自动执行
             </Typography.Text>
             <Switch
-              size="small"
               checked={api.autoRun === true}
               onChange={(checked) => {
                 update(api.id, { autoRun: checked })
@@ -373,7 +366,6 @@ function ApiEditor({
       ))}
 
       <Button
-        size="small"
         onClick={() => {
           onChange([
             ...apis,
@@ -399,9 +391,13 @@ function RootSettings({ node, onChange }: SettingsProps<RootProps>) {
     gap,
     background,
     width,
+    widthUnit,
     height,
+    heightUnit,
     alignItems,
     justifyContent,
+    overflowX,
+    overflowY,
     params,
     variables,
     apis,
@@ -441,34 +437,64 @@ function RootSettings({ node, onChange }: SettingsProps<RootProps>) {
       </Divider>
 
       <div className="lnp-settings__row">
-        <Field title="宽度（px）">
-          <InputNumber
-            min={0}
+        <Field title="宽度">
+          <SizeInput
+            value={width}
+            unit={widthUnit}
             max={2000}
-            step={10}
-            value={width ?? null}
-            placeholder="自动"
-            style={{ width: '100%' }}
-            onChange={(value) => {
-              onChange({ width: toOptionalNumber(value) })
+            onChange={(next, unit) => {
+              onChange({ width: next, widthUnit: unit })
             }}
           />
         </Field>
 
-        <Field title="高度（px）">
-          <InputNumber
-            min={0}
+        <Field title="高度">
+          <SizeInput
+            value={height}
+            unit={heightUnit}
             max={2000}
-            step={10}
-            value={height ?? null}
-            placeholder="自动"
-            style={{ width: '100%' }}
-            onChange={(value) => {
-              onChange({ height: toOptionalNumber(value) })
+            onChange={(next, unit) => {
+              onChange({ height: next, heightUnit: unit })
             }}
           />
         </Field>
       </div>
+
+      <div className="lnp-settings__row">
+        <Field title="横向溢出 overflow-x">
+          <Select<OverflowValue>
+            allowClear
+            placeholder="默认"
+            value={overflowX}
+            options={OVERFLOW_OPTIONS}
+            popupMatchSelectWidth={false}
+            style={{ width: '100%' }}
+            getPopupContainer={getFieldPopupContainer}
+            onChange={(value) => {
+              onChange({ overflowX: value })
+            }}
+          />
+        </Field>
+
+        <Field title="纵向溢出 overflow-y">
+          <Select<OverflowValue>
+            allowClear
+            placeholder="默认"
+            value={overflowY}
+            options={OVERFLOW_OPTIONS}
+            popupMatchSelectWidth={false}
+            style={{ width: '100%' }}
+            getPopupContainer={getFieldPopupContainer}
+            onChange={(value) => {
+              onChange({ overflowY: value })
+            }}
+          />
+        </Field>
+      </div>
+
+      <Typography.Text type="secondary">
+        内容超出容器时可选择滚动、隐藏或裁剪；纵向滚动通常需要先设置高度。
+      </Typography.Text>
 
       <Divider titlePlacement="left" plain style={{ margin: 0 }}>
         对齐
@@ -597,11 +623,15 @@ export const rootDefinition: LayoutNodeDefinition<RootProps> = {
     gap: toNonNegativeNumber(raw.gap, defaultProps.gap),
     background: toOptionalString(raw.background),
     width: toOptionalNumber(raw.width),
+    widthUnit: isSizeUnit(raw.widthUnit) ? raw.widthUnit : undefined,
     height: toOptionalNumber(raw.height),
+    heightUnit: isSizeUnit(raw.heightUnit) ? raw.heightUnit : undefined,
     alignItems: isFlexAlign(raw.alignItems) ? raw.alignItems : undefined,
     justifyContent: isFlexJustify(raw.justifyContent)
       ? raw.justifyContent
       : undefined,
+    overflowX: isOverflowValue(raw.overflowX) ? raw.overflowX : undefined,
+    overflowY: isOverflowValue(raw.overflowY) ? raw.overflowY : undefined,
     params: normalizeEntries(raw.params),
     variables: normalizeEntries(raw.variables),
     apis: normalizeApis(raw.apis),

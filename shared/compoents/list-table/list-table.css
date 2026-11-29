@@ -1,0 +1,34 @@
+/* 列表表格：高度自适应 + 操作列按钮紧凑排布 */
+
+.list-table__scroll {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+}
+
+/* 内容未溢出时让 antd 内部的滚动容器铺满父级高度 */
+.list-table--auto-height {
+  height: 100%;
+}
+
+.list-table--auto-height > div,
+.list-table--auto-height > div > div,
+.list-table--auto-height > div > div > div,
+.list-table--auto-height > div > div > div > div,
+.list-table--auto-height > div > div > div > div > div {
+  min-height: 100%;
+  height: 100%;
+}
+
+/* 操作列 */
+.list-table__operations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+
+.list-table__operation.ant-btn {
+  height: 20px;
+  padding: 0;
+}

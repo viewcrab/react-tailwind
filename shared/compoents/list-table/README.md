@@ -1,0 +1,366 @@
+# shared/components/list-table —— 通用列表表格
+
+基于 Ant Design `Table` 的桌面端列表组件，目前从 `vite-react-admin` 迁移而来，**只保留桌面端实现**。
+
+主要能力：
+
+- 高度自适应：根据父容器高度计算表格滚动高度
+- 操作列：统一配置编辑 / 删除等操作，支持二次确认、禁用、显隐、权限过滤
+- 列排序 / 隐藏：通过 `cacheId` 读取 localStorage 中保存的列配置
+- 行选择、展开行、行事件、虚拟滚动：直接透传 antd Table 能力
+- 样式独立：组件内部引入 `list-table.css`，不依赖 SCSS 或 Tailwind 工具类
+
+> ⚠️ 当前实际目录为 `shared/compoents/list-table`（`compoents` 拼写多了一个 `o`），
+> 下文 import 均按实际路径书写；如果后续重命名为 `shared/components/list-table`，
+> 请同步替换所有引用路径。
+
+---
+
+## 1. 快速开始
+
+```tsx
+import { Tag } from 'antd'
+
+import ListTable from '@shared/compoents/list-table'
+import type {
+  ExtendedColumnType,
+  Operation,
+} from '@shared/compoents/list-table'
+
+interface User {
+  id: number
+  name: string
+  status: 'active' | 'disabled'
+  createdAt: string
+}
+
+const columns: ExtendedColumnType<User>[] = [
+  { title: '姓名', dataIndex: 'name', key: 'name' },
+  {
+    title: '状态',
+    dataIndex: 'status',
+    key: 'status',
+    render: (value: User['status']) =>
+      value === 'active' ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>,
+  },
+  { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt' },
+]
+
+const operation: Operation<User>[] = [
+  { id: 'edit', text: '编辑' },
+  {
+    id: 'delete',
+    text: '删除',
+    color: 'danger',
+    permission: 'user:delete',
+    confirm: {
+      title: '确认删除该用户？',
+      description: '删除后不可恢复',
+    },
+  },
+]
+
+export default function UserListPage() {
+  // 父容器需要有明确高度，组件才能计算滚动区域
+  return (
+    <div style={{ height: 480 }}>
+      <ListTable
+        columns={columns}
+        dataSource={users}
+        rowKey="id"
+        permissions={permissions}
+        operation={operation}
+        cacheId="user-list"
+        onOperation={(id, row) => {
+          if (id === 'delete') {
+            // 调用删除接口
+          }
+        }}
+      />
+    </div>
+  )
+}
+```
+
+---
+
+## 2. 组件属性
+
+```ts
+interface ListTableProps<T> {
+  columns: ExtendedColumnType<T>[]
+  dataSource: T[]
+  onHeight?: (sum: number, allHeight: number, headerHeight: number) => void
+  cacheId?: string
+  operation?: Operation<T>[]
+  onOperation?: (id: string, row: T, index: number) => void
+  operationWidth?: number | string
+  expandable?: ExpandableConfig<T>
+  onRow?: (row: T, index: number) => void
+  rowHeight?: number
+  rowSelection?: TableRowSelection<T>
+  rowKey?: string
+  virtual?: boolean
+  permissions?: string[]
+}
+```
+
+| 属性 | 默认值 | 说明 |
+| --- | --- | --- |
+| `columns` | `[]` | 列定义，要求每列有稳定的 `key` |
+| `dataSource` | `[]` | 表格数据 |
+| `rowKey` | `'id'` | 行主键字段名 |
+| `operation` | `[]` | 操作列配置，见第 4 节 |
+| `onOperation` | - | 操作点击回调：`(id, row, index)` |
+| `operationWidth` | `100` | 操作列宽度，数字按 px，也可传 `'15%'` 等 CSS 宽度 |
+| `permissions` | `[]` | 当前用户权限码，用于过滤操作 |
+| `rowHeight` | `39` | 行高（用于计算可显示行数 / 是否出现滚动条） |
+| `onHeight` | - | 高度变化回调，防抖 200ms |
+| `cacheId` | - | 列排序 / 隐藏配置的 localStorage 前缀 |
+| `expandable` | - | antd `ExpandableConfig<T>` |
+| `rowSelection` | - | antd `TableRowSelection<T>` |
+| `onRow` | - | 行点击 / 行事件回调 |
+| `virtual` | `false` | 是否启用 antd 虚拟滚动 |
+
+---
+
+## 3. 列定义
+
+`ExtendedColumnType<T>` 就是 antd 的 `TableColumnType<T>`，区别是 **`key` 必填**：
+
+```ts
+import type { TableColumnType } from 'antd'
+
+export type ExtendedColumnType<T> = Omit<TableColumnType<T>, 'key'> & {
+  key: string | number
+}
+```
+
+`key` 用于 `cacheId` 的列排序 / 隐藏，请保持稳定且唯一。
+
+```tsx
+const columns: ExtendedColumnType<User>[] = [
+  {
+    title: '姓名',
+    dataIndex: 'name',
+    key: 'name',
+    width: 160,
+  },
+  {
+    title: '操作人',
+    key: 'operator',
+    render: (_, row) => row.updatedBy,
+  },
+]
+```
+
+---
+
+## 4. 操作列
+
+```ts
+interface Operation<T> {
+  text: string
+  id: string
+  color?: OperationColor
+  disabled?: (row: T) => boolean
+  visible?: (row: T) => boolean
+  permission?: string | string[]
+  permissionMode?: 'any' | 'all'
+  confirm?: ConfirmDo
+}
+
+interface ConfirmDo {
+  title: string
+  description: string
+  okText?: string
+  cancelText?: string
+}
+```
+
+- `text`：按钮文字
+- `id`：操作标识，通过 `onOperation(id, row, index)` 区分
+- `color`：antd Button 颜色（`primary` / `danger` / `green` 等）
+- `disabled`：按行禁用
+- `visible`：按行控制是否显示
+- `confirm`：配置后点击先弹出 `Popconfirm` 二次确认
+- `permission` / `permissionMode`：权限过滤，见第 5 节
+
+操作按钮使用 antd v6 的 `variant="link"` + `color`，在操作列内紧凑排布，默认自动换行。
+
+---
+
+## 5. 权限过滤
+
+组件不再依赖项目内的 permission store，由使用方传入权限码：
+
+```tsx
+<ListTable
+  permissions={['user:edit', 'user:delete']}
+  operation={[
+    { id: 'edit', text: '编辑', permission: 'user:edit' },
+    { id: 'delete', text: '删除', permission: 'user:delete' },
+    // 两个权限码任一命中即可显示
+    {
+      id: 'audit',
+      text: '审核',
+      permission: ['user:edit', 'user:audit'],
+      permissionMode: 'any',
+    },
+    // 两个权限码都命中才显示
+    {
+      id: 'export',
+      text: '导出',
+      permission: ['user:edit', 'user:export'],
+      permissionMode: 'all',
+    },
+  ]}
+/>
+```
+
+- 不配置 `permission`：始终显示
+- `permissionMode` 默认 `any`
+- 无权限的操作不会渲染
+
+---
+
+## 6. 高度自适应与 onHeight
+
+组件根节点是 `width: 100%; height: 100%` 的滚动容器，通过 `ResizeObserver` 监听 **父元素** 的高度：
+
+```tsx
+<div style={{ height: '100%' }}>
+  <ListTable ... />
+</div>
+```
+
+- 父元素必须有确定高度，否则计算出的可用高度没有意义
+- 内容超出可用高度时才给 antd Table 设置 `scroll.y` 并出现纵向滚动条
+- 内容不超出时使用 `list-table--auto-height` 让表格铺满高度
+- `onHeight` 在尺寸变化后 **防抖 200ms** 触发：
+
+```ts
+onHeight={(rows, height, headerHeight) => {
+  // rows: 当前高度大约能显示多少行
+  // height: 可用滚动高度
+  // headerHeight: 表头高度
+}}
+```
+
+---
+
+## 7. 列排序 / 隐藏缓存
+
+传入 `cacheId` 后，组件会在挂载时读取两个 localStorage key：
+
+| key | 内容 | 作用 |
+| --- | --- | --- |
+| `${cacheId}sort` | `string[]` 列 key 数组 | 按数组顺序排列列，未列出的列保持原顺序排在后面 |
+| `${cacheId}hide` | `string[]` 列 key 数组 | 隐藏这些列 |
+
+```ts
+const cacheId = 'user-list'
+
+// 把「姓名 → 状态 → 创建时间」排到前面
+localStorage.setItem(`${cacheId}sort`, JSON.stringify(['name', 'status', 'createdAt']))
+
+// 隐藏「创建时间」列
+localStorage.setItem(`${cacheId}hide`, JSON.stringify(['createdAt']))
+```
+
+说明：
+
+- 缓存只在组件 **首次挂载时读取一次**，运行中修改 localStorage 不会自动生效
+- 组件只负责读取，列设置弹窗 / 保存逻辑由使用方自行实现
+- 操作列固定追加在最后，不参与排序和隐藏
+
+---
+
+## 8. 行选择 / 展开 / 行事件 / 虚拟滚动
+
+直接透传 antd Table 属性：
+
+```tsx
+import type { TableRowSelection } from 'antd/es/table/interface'
+
+const rowSelection: TableRowSelection<User> = {
+  selectedRowKeys,
+  onChange: (keys) => setSelectedRowKeys(keys),
+}
+
+<ListTable
+  columns={columns}
+  dataSource={users}
+  rowSelection={rowSelection}
+  expandable={{
+    expandedRowRender: (row) => <div>{row.description}</div>,
+  }}
+  onRow={(row, index) => {
+    // 行事件：例如右键、双击等由外层自行绑定
+  }}
+  virtual
+/>
+```
+
+> 启用 `virtual` 时请确保列宽明确（示例中已设置 `scroll.x = 'max-content'`），否则横向布局可能异常。
+
+---
+
+## 9. 样式与移动端
+
+- 组件内部 `import './list-table.css'`，无需额外引入样式文件
+- CSS 只包含滚动容器、自动高度、操作按钮排布，不依赖 SCSS / Tailwind
+- **不包含移动端渲染**：原 `foldable` / `foldNum` 属性已移除，移动端请使用独立的移动端组件
+- 自动高度依赖 antd Table 内部 DOM 结构（`.ant-table` 嵌套层级），antd 大版本升级时需要回归验证
+
+---
+
+## 10. 文件说明
+
+| 文件 | 说明 |
+| --- | --- |
+| `ListTable.tsx` | 组件实现 |
+| `types.ts` | 属性 / 列 / 操作类型 |
+| `list-table.css` | 组件样式 |
+| `index.ts` | 对外导出 |
+
+```tsx
+import ListTable, {
+  type ExtendedColumnType,
+  type ListTableProps,
+  type Operation,
+} from '@shared/compoents/list-table'
+```
+
+---
+
+## 11. 在远程模块中使用
+
+`modules/remote` 的 tsconfig 只包含 `shared/routePath.ts`，如需在远程应用使用本组件：
+
+1. 在 [modules/remote/tsconfig.json](../../../modules/remote/tsconfig.json) 的 `include` 中加入对应目录：
+
+```json
+{
+  "include": ["src", "../../shared/routePath.ts", "../../shared/compoents/list-table"]
+}
+```
+
+2. 远程模块里使用 `@root` 别名引用：
+
+```tsx
+import ListTable from '@root/shared/compoents/list-table'
+```
+
+---
+
+## 12. 常见问题
+
+| 现象 | 处理 |
+| --- | --- |
+| 表格没有高度 / 不出现滚动条 | 确认父容器有确定高度（如 `height: 480` 或 `height: 100%`） |
+| 操作按钮不显示 | 检查 `operation` 是否为空、`visible` / `permission` 是否命中 |
+| 列排序 / 隐藏不生效 | 确认 `cacheId` 一致、列 `key` 与缓存数组中的值一致；缓存只在挂载时读取 |
+| 表格高度计算偏小 / 偏大 | 检查 `rowHeight` 与实际行高是否一致，或表头是否有自定义高度 |
+| 虚拟滚动异常 | 给列设置明确 `width`，并确保 `scroll.x` / `scroll.y` 正常生效 |
+| 在远程应用引用失败 | 按第 11 节补充 tsconfig `include`，并使用 `@root/...` 路径 |

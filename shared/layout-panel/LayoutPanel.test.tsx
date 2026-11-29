@@ -1177,3 +1177,81 @@ describe('持久化', () => {
     ).toHaveLength(6)
   })
 })
+
+describe('列表表格组件', () => {
+  function createListTableRoot(): LayoutNode {
+    return {
+      id: 'root',
+      type: 'root',
+      props: {
+        direction: 'column',
+        gap: 8,
+        params: [],
+        variables: [
+          {
+            key: 'rows',
+            value: JSON.stringify([
+              { id: 1, name: '张三' },
+              { id: 2, name: '李四' },
+            ]),
+          },
+        ],
+        apis: [
+          {
+            id: 'remove',
+            name: 'remove',
+            method: 'GET',
+            url: '/api/remove/{{row.id}}',
+            params: [],
+          },
+        ],
+      },
+      children: [
+        {
+          id: 'table',
+          type: 'listTable',
+          props: {
+            dataVariable: 'rows',
+            columns: [{ key: 'name', title: '姓名' }],
+            operations: [
+              { id: 'delete', text: '删除', apis: ['remove'] },
+            ],
+          },
+          children: [],
+        },
+      ],
+    }
+  }
+
+  it('根据变量渲染数据，并在预览中触发行操作接口', async () => {
+    const executor = vi.fn(async () => ({ code: 0, msg: 'ok' }))
+    const { container } = render(
+      <LayoutPanel
+        defaultValue={createListTableRoot()}
+        storageKey={false}
+        apiExecutor={executor}
+      />,
+    )
+
+    // 编辑器中直接使用根变量渲染表格
+    expect(screen.getByText('张三')).toBeInTheDocument()
+
+    const rootEl = nodeEl(container, 'root')
+    activateNode(rootEl)
+    fireEvent.click(within(toolbarOf(rootEl)).getByLabelText('预览'))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('张三')).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '删除' }))
+
+    await waitFor(() => {
+      expect(executor).toHaveBeenCalledWith({
+        method: 'GET',
+        url: '/api/remove/1',
+        params: undefined,
+        data: undefined,
+      })
+    })
+  })
+})

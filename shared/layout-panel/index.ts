@@ -18,6 +18,7 @@ export { buttonDefinition } from './nodes/button'
 export { datePickerDefinition } from './nodes/datePicker'
 export { flexDefinition } from './nodes/flex'
 export { inputDefinition } from './nodes/input'
+export { listTableDefinition } from './nodes/listTable'
 export { rootDefinition } from './nodes/root'
 export { selectDefinition } from './nodes/select'
 
@@ -91,6 +92,10 @@ export type {
   LayoutNodeDefinition,
   LayoutNodeProps,
   LayoutNodeRenderContext,
+  ListTableColumn,
+  ListTableNodeProps,
+  ListTableOperation,
+  OverflowValue,
   ResizeMode,
   RootProps,
   SchemaField,
@@ -98,5 +103,6 @@ export type {
   SelectOptionsSource,
   SelectProps,
   SettingsProps,
+  SizeUnit,
   TriggerApisHandler,
 } from './types'

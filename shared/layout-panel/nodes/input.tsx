@@ -1,20 +1,24 @@
 import {
   AutoComplete,
   Input,
-  InputNumber,
   Select,
   Space,
   Typography,
 } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 
-import { Field, getFieldPopupContainer } from '../components/Fields'
+import {
+  Field,
+  getFieldPopupContainer,
+  SizeInput,
+} from '../components/Fields'
 import type { VariableScope } from '../expression'
 import {
   toApiNames,
   toOptionalNumber,
   toOptionalString,
 } from '../normalize'
+import { formatSize, isSizeUnit } from '../size'
 import type {
   InputProps,
   InputType,
@@ -141,7 +145,8 @@ function InputSettings({
   params = [],
   apis = [],
 }: SettingsProps<InputProps>) {
-  const { binding, placeholder, inputType, width, onChangeApis } = node.props
+  const { binding, placeholder, inputType, width, widthUnit, onChangeApis } =
+    node.props
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -212,16 +217,13 @@ function InputSettings({
         />
       </Field>
 
-      <Field title="宽度（px）">
-        <InputNumber
-          min={0}
+      <Field title="宽度">
+        <SizeInput
+          value={width}
+          unit={widthUnit}
           max={2000}
-          step={10}
-          value={width ?? null}
-          placeholder="自动"
-          style={{ width: '100%' }}
-          onChange={(value) => {
-            onChange({ width: toOptionalNumber(value) })
+          onChange={(next, unit) => {
+            onChange({ width: next, widthUnit: unit })
           }}
         />
       </Field>
@@ -238,7 +240,7 @@ export const inputDefinition: LayoutNodeDefinition<InputProps> = {
   style: (node) => ({
     display: 'flex',
     minWidth: 0,
-    width: node.props.width,
+    width: formatSize(node.props.width, node.props.widthUnit),
     flex: node.props.width === undefined ? '1 1 auto' : '0 0 auto',
   }),
   render: ({ node, scope, onParamChange, onTriggerApis }) => (
@@ -258,6 +260,7 @@ export const inputDefinition: LayoutNodeDefinition<InputProps> = {
         typeof raw.placeholder === 'string' ? raw.placeholder : '请输入',
       inputType: isInputType(raw.inputType) ? raw.inputType : 'text',
       width: toOptionalNumber(raw.width),
+      widthUnit: isSizeUnit(raw.widthUnit) ? raw.widthUnit : undefined,
       onChangeApis: onChangeApis.length > 0 ? onChangeApis : undefined,
     }
   },

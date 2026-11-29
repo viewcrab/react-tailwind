@@ -13,7 +13,11 @@ import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { Field, getFieldPopupContainer } from '../components/Fields'
+import {
+  Field,
+  getFieldPopupContainer,
+  SizeInput,
+} from '../components/Fields'
 import type { VariableScope } from '../expression'
 import {
   toApiNames,
@@ -21,6 +25,7 @@ import {
   toOptionalNumber,
   toOptionalString,
 } from '../normalize'
+import { formatSize, isSizeUnit } from '../size'
 import type {
   DatePickerProps,
   DatePickerType,
@@ -435,6 +440,7 @@ function DatePickerSettings({
     endTime,
     required,
     width,
+    widthUnit,
     placeholder,
     onChangeApis,
   } = node.props
@@ -582,16 +588,13 @@ function DatePickerSettings({
         </Field>
       ) : null}
 
-      <Field title="宽度（px）">
-        <InputNumber
-          min={0}
+      <Field title="宽度">
+        <SizeInput
+          value={width}
+          unit={widthUnit}
           max={2000}
-          step={10}
-          value={width ?? null}
-          placeholder="自动"
-          style={{ width: '100%' }}
-          onChange={(value) => {
-            onChange({ width: toOptionalNumber(value) })
+          onChange={(next, unit) => {
+            onChange({ width: next, widthUnit: unit })
           }}
         />
       </Field>
@@ -637,7 +640,7 @@ export const datePickerDefinition: LayoutNodeDefinition<DatePickerProps> = {
   style: (node) => ({
     display: 'flex',
     minWidth: 0,
-    width: node.props.width,
+    width: formatSize(node.props.width, node.props.widthUnit),
     flex: node.props.width === undefined ? '1 1 auto' : '0 0 auto',
   }),
   render: ({ node, scope, preview, onParamChange, onTriggerApis }) =>
@@ -680,6 +683,7 @@ export const datePickerDefinition: LayoutNodeDefinition<DatePickerProps> = {
       endTime: range ? toOptionalString(raw.endTime) : undefined,
       required: raw.required === true,
       width: toOptionalNumber(raw.width),
+      widthUnit: isSizeUnit(raw.widthUnit) ? raw.widthUnit : undefined,
       placeholder: toOptionalString(raw.placeholder),
       onChangeApis: onChangeApis.length > 0 ? onChangeApis : undefined,
     }

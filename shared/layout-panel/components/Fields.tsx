@@ -1,4 +1,4 @@
-import { Typography } from 'antd'
+import { InputNumber, Select, Space, Typography } from 'antd'
 import type { ReactNode } from 'react'
 
 import {
@@ -7,6 +7,9 @@ import {
   toRgbaString,
   type RgbaColor,
 } from '../color'
+import { toOptionalNumber } from '../normalize'
+import { SIZE_UNIT_OPTIONS } from '../options'
+import type { SizeUnit } from '../types'
 
 /** 属性抽屉里的字段容器 */
 export function Field({
@@ -34,6 +37,56 @@ export function getFieldPopupContainer(triggerNode: HTMLElement): HTMLElement {
     triggerNode.closest<HTMLElement>(
       '.lnp-settings__field, .lnp-settings__root',
     ) ?? triggerNode.ownerDocument.body
+  )
+}
+
+/**
+ * 宽 / 高输入：数值 + 单位（px / % / vw / vh / rem / em）。
+ * 单位缺省为 px，保留原有的数值语义。
+ */
+export function SizeInput({
+  value,
+  unit,
+  onChange,
+  placeholder = '自动',
+  min = 0,
+  max = 4000,
+  step = 10,
+}: {
+  value: number | undefined
+  unit: SizeUnit | undefined
+  onChange: (value: number | undefined, unit: SizeUnit) => void
+  placeholder?: string
+  min?: number
+  max?: number
+  step?: number
+}) {
+  const currentUnit = unit ?? 'px'
+
+  return (
+    <Space.Compact className="lnp-size-input" style={{ width: '100%' }}>
+      <InputNumber
+        min={min}
+        max={max}
+        step={step}
+        value={value ?? null}
+        placeholder={placeholder}
+        style={{ flex: 1, minWidth: 0 }}
+        onChange={(next) => {
+          onChange(toOptionalNumber(next), currentUnit)
+        }}
+      />
+      <Select<SizeUnit>
+        value={currentUnit}
+        options={SIZE_UNIT_OPTIONS}
+        popupMatchSelectWidth={false}
+        style={{ width: 65, flex: 'none' }}
+        getPopupContainer={getFieldPopupContainer}
+        onChange={(next) => {
+          onChange(value, next)
+        }}
+      />
+    </Space.Compact>
   )
 }
 

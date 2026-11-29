@@ -11,6 +11,7 @@ import {
   ColorField,
   Field,
   getFieldPopupContainer,
+  SizeInput,
 } from '../components/Fields'
 import { buildContainerStyle } from '../containerStyle'
 import { interpolate } from '../expression'
@@ -18,20 +19,24 @@ import {
   isFlexAlign,
   isFlexDirection,
   isFlexJustify,
+  isOverflowValue,
   toNonNegativeNumber,
   toOptionalNumber,
   toOptionalString,
 } from '../normalize'
+import { formatSizeCss, isSizeUnit } from '../size'
 import {
   ALIGN_OPTIONS,
   DIRECTION_OPTIONS,
   JUSTIFY_OPTIONS,
+  OVERFLOW_OPTIONS,
 } from '../options'
 import type {
   FlexAlign,
   FlexJustify,
   FlexProps,
   LayoutNodeDefinition,
+  OverflowValue,
   SettingsProps,
 } from '../types'
 
@@ -76,9 +81,13 @@ function FlexSettings({
     textColor,
     fontSize,
     width,
+    widthUnit,
     height,
+    heightUnit,
     alignItems,
     justifyContent,
+    overflowX,
+    overflowY,
     onClickApis,
   } = node.props
 
@@ -137,30 +146,24 @@ function FlexSettings({
       </Divider>
 
       <div className="lnp-settings__row">
-        <Field title="宽度（px）">
-          <InputNumber
-            min={0}
+        <Field title="宽度">
+          <SizeInput
+            value={width}
+            unit={widthUnit}
             max={2000}
-            step={10}
-            value={width ?? null}
-            placeholder="自动"
-            style={{ width: '100%' }}
-            onChange={(value) => {
-              onChange({ width: toOptionalNumber(value) })
+            onChange={(next, unit) => {
+              onChange({ width: next, widthUnit: unit })
             }}
           />
         </Field>
 
-        <Field title="高度（px）">
-          <InputNumber
-            min={0}
+        <Field title="高度">
+          <SizeInput
+            value={height}
+            unit={heightUnit}
             max={2000}
-            step={10}
-            value={height ?? null}
-            placeholder="自动"
-            style={{ width: '100%' }}
-            onChange={(value) => {
-              onChange({ height: toOptionalNumber(value) })
+            onChange={(next, unit) => {
+              onChange({ height: next, heightUnit: unit })
             }}
           />
         </Field>
@@ -168,6 +171,42 @@ function FlexSettings({
 
       <Typography.Text type="secondary">
         设置宽 / 高后，该方向的尺寸固定，flex 数值不再生效。
+      </Typography.Text>
+
+      <div className="lnp-settings__row">
+        <Field title="横向溢出 overflow-x">
+          <Select<OverflowValue>
+            allowClear
+            placeholder="默认"
+            value={overflowX}
+            options={OVERFLOW_OPTIONS}
+            popupMatchSelectWidth={false}
+            style={{ width: '100%' }}
+            getPopupContainer={getFieldPopupContainer}
+            onChange={(value) => {
+              onChange({ overflowX: value })
+            }}
+          />
+        </Field>
+
+        <Field title="纵向溢出 overflow-y">
+          <Select<OverflowValue>
+            allowClear
+            placeholder="默认"
+            value={overflowY}
+            options={OVERFLOW_OPTIONS}
+            popupMatchSelectWidth={false}
+            style={{ width: '100%' }}
+            getPopupContainer={getFieldPopupContainer}
+            onChange={(value) => {
+              onChange({ overflowY: value })
+            }}
+          />
+        </Field>
+      </div>
+
+      <Typography.Text type="secondary">
+        内容超出容器时可选择滚动、隐藏或裁剪；纵向滚动通常需要先设置高度。
       </Typography.Text>
 
       <Divider titlePlacement="left" plain style={{ margin: 0 }}>
@@ -300,7 +339,7 @@ export const flexDefinition: LayoutNodeDefinition<FlexProps> = {
   resizable: 'both',
   defaultProps,
   style: (node, { isRoot, parent }) => {
-    const { flex, width, height } = node.props
+    const { flex, width, widthUnit, height, heightUnit } = node.props
     const style = buildContainerStyle(node.props)
 
     if (!isRoot) {
@@ -308,8 +347,11 @@ export const flexDefinition: LayoutNodeDefinition<FlexProps> = {
       const parentDirection = parent ? parent.props.direction : undefined
       const parentIsRow = parentDirection === 'row'
       const mainSize = parentIsRow ? width : height
+      const mainSizeUnit = parentIsRow ? widthUnit : heightUnit
       style.flex =
-        mainSize === undefined ? `${flex} 1 0%` : `0 0 ${mainSize}px`
+        mainSize === undefined
+          ? `${flex} 1 0%`
+          : `0 0 ${formatSizeCss(mainSize, mainSizeUnit)}`
     }
 
     return style
@@ -351,11 +393,15 @@ export const flexDefinition: LayoutNodeDefinition<FlexProps> = {
     textColor: toOptionalString(raw.textColor),
     fontSize: toOptionalNumber(raw.fontSize),
     width: toOptionalNumber(raw.width),
+    widthUnit: isSizeUnit(raw.widthUnit) ? raw.widthUnit : undefined,
     height: toOptionalNumber(raw.height),
+    heightUnit: isSizeUnit(raw.heightUnit) ? raw.heightUnit : undefined,
     alignItems: isFlexAlign(raw.alignItems) ? raw.alignItems : undefined,
     justifyContent: isFlexJustify(raw.justifyContent)
       ? raw.justifyContent
       : undefined,
+    overflowX: isOverflowValue(raw.overflowX) ? raw.overflowX : undefined,
+    overflowY: isOverflowValue(raw.overflowY) ? raw.overflowY : undefined,
     onClickApis: normalizeOnClickApis(raw),
   }),
   dropOrientation: (node) =>

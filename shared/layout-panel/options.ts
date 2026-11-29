@@ -3,6 +3,8 @@ import type {
   FlexAlign,
   FlexDirection,
   FlexJustify,
+  OverflowValue,
+  SizeUnit,
 } from './types'
 
 export const DIRECTION_OPTIONS: { label: string; value: FlexDirection }[] = [
@@ -26,6 +28,23 @@ export const JUSTIFY_OPTIONS: { label: string; value: FlexJustify }[] = [
   { label: '两端 space-between', value: 'space-between' },
   { label: '环绕 space-around', value: 'space-around' },
   { label: '均分 space-evenly', value: 'space-evenly' },
+]
+
+export const SIZE_UNIT_OPTIONS: { label: string; value: SizeUnit }[] = [
+  { label: 'px', value: 'px' },
+  { label: '%', value: '%' },
+  { label: 'vw', value: 'vw' },
+  { label: 'vh', value: 'vh' },
+  { label: 'rem', value: 'rem' },
+  { label: 'em', value: 'em' },
+]
+
+export const OVERFLOW_OPTIONS: { label: string; value: OverflowValue }[] = [
+  { label: '自动 auto', value: 'auto' },
+  { label: '滚动 scroll', value: 'scroll' },
+  { label: '隐藏 hidden', value: 'hidden' },
+  { label: '可见 visible', value: 'visible' },
+  { label: '裁剪 clip', value: 'clip' },
 ]
 
 export const API_METHOD_OPTIONS: { label: string; value: ApiMethod }[] = [

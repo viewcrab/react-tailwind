@@ -2,7 +2,6 @@ import {
   AutoComplete,
   Button,
   Input,
-  InputNumber,
   Segmented,
   Select,
   Space,
@@ -11,13 +10,18 @@ import {
 } from 'antd'
 import { useEffect, useState } from 'react'
 
-import { Field, getFieldPopupContainer } from '../components/Fields'
+import {
+  Field,
+  getFieldPopupContainer,
+  SizeInput,
+} from '../components/Fields'
 import type { VariableScope } from '../expression'
 import {
   toApiNames,
   toOptionalNumber,
   toOptionalString,
 } from '../normalize'
+import { formatSize, isSizeUnit } from '../size'
 import type {
   LayoutNode,
   LayoutNodeDefinition,
@@ -255,7 +259,6 @@ function OptionEditor({
           <Button
             danger
             type="text"
-            size="small"
             onClick={() => {
               onChange(options.filter((_, current) => current !== index))
             }}
@@ -294,7 +297,9 @@ function SelectSettings({
     required,
     placeholder,
     width,
+    widthUnit,
     height,
+    heightUnit,
     onChangeApis,
   } = node.props
 
@@ -398,30 +403,24 @@ function SelectSettings({
       </Field>
 
       <div className="lnp-settings__row">
-        <Field title="宽度（px）">
-          <InputNumber
-            min={0}
+        <Field title="宽度">
+          <SizeInput
+            value={width}
+            unit={widthUnit}
             max={2000}
-            step={10}
-            value={width ?? null}
-            placeholder="自动"
-            style={{ width: '100%' }}
-            onChange={(value) => {
-              onChange({ width: toOptionalNumber(value) })
+            onChange={(next, unit) => {
+              onChange({ width: next, widthUnit: unit })
             }}
           />
         </Field>
 
-        <Field title="高度（px）">
-          <InputNumber
-            min={0}
+        <Field title="高度">
+          <SizeInput
+            value={height}
+            unit={heightUnit}
             max={2000}
-            step={10}
-            value={height ?? null}
-            placeholder="自动"
-            style={{ width: '100%' }}
-            onChange={(value) => {
-              onChange({ height: toOptionalNumber(value) })
+            onChange={(next, unit) => {
+              onChange({ height: next, heightUnit: unit })
             }}
           />
         </Field>
@@ -467,13 +466,14 @@ export const selectDefinition: LayoutNodeDefinition<SelectProps> = {
   defaultProps,
   style: (node, { parent }) => {
     const parentIsRow = parent?.props.direction === 'row'
-    const mainSize = parentIsRow ? node.props.width : node.props.height
+    const { width, widthUnit, height, heightUnit } = node.props
+    const mainSize = parentIsRow ? width : height
     return {
       display: 'flex',
       minWidth: 0,
       minHeight: 0,
-      width: node.props.width,
-      height: node.props.height,
+      width: formatSize(width, widthUnit),
+      height: formatSize(height, heightUnit),
       flex: mainSize === undefined ? '1 1 auto' : '0 0 auto',
     }
   },
@@ -499,7 +499,9 @@ export const selectDefinition: LayoutNodeDefinition<SelectProps> = {
       required: raw.required === true,
       placeholder: toOptionalString(raw.placeholder),
       width: toOptionalNumber(raw.width),
+      widthUnit: isSizeUnit(raw.widthUnit) ? raw.widthUnit : undefined,
       height: toOptionalNumber(raw.height),
+      heightUnit: isSizeUnit(raw.heightUnit) ? raw.heightUnit : undefined,
       onChangeApis: onChangeApis.length > 0 ? onChangeApis : undefined,
     }
   },

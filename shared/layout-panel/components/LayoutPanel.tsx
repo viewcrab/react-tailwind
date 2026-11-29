@@ -171,13 +171,20 @@ export default function LayoutPanel({
     }
   }
 
-  /** 拖拽手柄调整节点宽高（只写入组件支持的尺寸） */
+  /** 拖拽手柄调整节点宽高（拖拽结果按 px 写回） */
   const resizeNode = (
     id: string,
     size: { width?: number; height?: number },
   ) => {
     const base = rootRef.current
-    const next = updateNodeProps(base, id, size)
+    const patch: Record<string, unknown> = { ...size }
+    if (size.width !== undefined) {
+      patch.widthUnit = 'px'
+    }
+    if (size.height !== undefined) {
+      patch.heightUnit = 'px'
+    }
+    const next = updateNodeProps(base, id, patch)
     if (next !== base) {
       commit(next)
     }

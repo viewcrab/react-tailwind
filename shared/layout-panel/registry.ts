@@ -2,6 +2,7 @@ import { buttonDefinition } from './nodes/button'
 import { datePickerDefinition } from './nodes/datePicker'
 import { flexDefinition } from './nodes/flex'
 import { inputDefinition } from './nodes/input'
+import { listTableDefinition } from './nodes/listTable'
 import { rootDefinition } from './nodes/root'
 import { selectDefinition } from './nodes/select'
 import { createId, createNode } from './tree'
@@ -52,6 +53,7 @@ export const defaultRegistry = createLayoutRegistry([
   defineNode(inputDefinition),
   defineNode(selectDefinition),
   defineNode(datePickerDefinition),
+  defineNode(listTableDefinition),
   defineNode(buttonDefinition),
 ])
 

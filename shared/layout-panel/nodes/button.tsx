@@ -2,10 +2,15 @@ import { Button, Input, Select, Space, Typography } from 'antd'
 import { useState } from 'react'
 import type { MouseEvent } from 'react'
 
-import { Field, getFieldPopupContainer } from '../components/Fields'
+import {
+  Field,
+  getFieldPopupContainer,
+  SizeInput,
+} from '../components/Fields'
 import { interpolate } from '../expression'
 import type { VariableScope } from '../expression'
 import { toApiNames, toOptionalNumber } from '../normalize'
+import { formatSize, isSizeUnit } from '../size'
 import type {
   ButtonProps,
   ButtonType,
@@ -87,7 +92,15 @@ function ButtonSettings({
   onChange,
   apis = [],
 }: SettingsProps<ButtonProps>) {
-  const { text, buttonType, width, height, onClickApis } = node.props
+  const {
+    text,
+    buttonType,
+    width,
+    widthUnit,
+    height,
+    heightUnit,
+    onClickApis,
+  } = node.props
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -118,30 +131,26 @@ function ButtonSettings({
       </Field>
 
       <div className="lnp-settings__row">
-        <Field title="宽度（px）">
-          <InputNumber
-            min={0}
-            max={2000}
-            step={10}
-            value={width ?? null}
+        <Field title="宽度">
+          <SizeInput
+            value={width}
+            unit={widthUnit}
             placeholder="自适应"
-            style={{ width: '100%' }}
-            onChange={(value) => {
-              onChange({ width: toOptionalNumber(value) })
+            max={2000}
+            onChange={(next, unit) => {
+              onChange({ width: next, widthUnit: unit })
             }}
           />
         </Field>
 
-        <Field title="高度（px）">
-          <InputNumber
-            min={0}
-            max={2000}
-            step={10}
-            value={height ?? null}
+        <Field title="高度">
+          <SizeInput
+            value={height}
+            unit={heightUnit}
             placeholder="自适应"
-            style={{ width: '100%' }}
-            onChange={(value) => {
-              onChange({ height: toOptionalNumber(value) })
+            max={2000}
+            onChange={(next, unit) => {
+              onChange({ height: next, heightUnit: unit })
             }}
           />
         </Field>
@@ -191,8 +200,8 @@ export const buttonDefinition: LayoutNodeDefinition<ButtonProps> = {
     display: 'inline-flex',
     minWidth: 0,
     minHeight: 0,
-    width: node.props.width,
-    height: node.props.height,
+    width: formatSize(node.props.width, node.props.widthUnit),
+    height: formatSize(node.props.height, node.props.heightUnit),
     flex: '0 0 auto',
   }),
   render: ({ node, scope, onTriggerApis }) => (
@@ -205,7 +214,9 @@ export const buttonDefinition: LayoutNodeDefinition<ButtonProps> = {
       text: typeof raw.text === 'string' ? raw.text : '按钮',
       buttonType: isButtonType(raw.buttonType) ? raw.buttonType : 'primary',
       width: toOptionalNumber(raw.width),
+      widthUnit: isSizeUnit(raw.widthUnit) ? raw.widthUnit : undefined,
       height: toOptionalNumber(raw.height),
+      heightUnit: isSizeUnit(raw.heightUnit) ? raw.heightUnit : undefined,
       onClickApis: onClickApis.length > 0 ? onClickApis : undefined,
     }
   },

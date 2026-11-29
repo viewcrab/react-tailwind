@@ -1,5 +1,6 @@
 import type { ComponentType, CSSProperties, ReactNode } from 'react'
 
+import type { OperationColor } from '../compoents/list-table/types'
 import type { VariableScope } from './expression'
 
 /** 节点 props 的统一擦除类型（异构树在运行时共用这一层） */
@@ -7,6 +8,9 @@ export type LayoutNodeProps = Record<string, unknown>
 
 /** 拖拽调整尺寸的方向：仅宽 / 仅高 / 宽高 */
 export type ResizeMode = 'width' | 'height' | 'both'
+
+/** 宽高单位 */
+export type SizeUnit = 'px' | '%' | 'vw' | 'vh' | 'rem' | 'em'
 
 /**
  * 布局树节点。
@@ -115,6 +119,14 @@ export type FlexJustify =
   | 'space-around'
   | 'space-evenly'
 
+/** CSS overflow 值 */
+export type OverflowValue =
+  | 'visible'
+  | 'hidden'
+  | 'scroll'
+  | 'auto'
+  | 'clip'
+
 export type FlexProps = {
   /** row / column 启用 flex；none 表示不使用 flex（块级） */
   direction: FlexDirection
@@ -133,14 +145,22 @@ export type FlexProps = {
   textColor?: string
   /** 字号（px） */
   fontSize?: number
-  /** 宽度（px） */
+  /** 宽度 */
   width?: number
-  /** 高度（px） */
+  /** 宽度单位，默认 px */
+  widthUnit?: SizeUnit
+  /** 高度 */
   height?: number
+  /** 高度单位，默认 px */
+  heightUnit?: SizeUnit
   /** 交叉轴对齐（align-items） */
   alignItems?: FlexAlign
   /** 主轴对齐（justify-content） */
   justifyContent?: FlexJustify
+  /** 横向溢出（overflow-x） */
+  overflowX?: OverflowValue
+  /** 纵向溢出（overflow-y） */
+  overflowY?: OverflowValue
   /** 点击时依次调用的根接口名称列表（在预览中生效） */
   onClickApis?: string[]
 }
@@ -154,8 +174,10 @@ export type InputProps = {
   binding?: string
   placeholder?: string
   inputType?: InputType
-  /** 宽度（px），不设置时撑满可用空间 */
+  /** 宽度，不设置时撑满可用空间 */
   width?: number
+  /** 宽度单位，默认 px */
+  widthUnit?: SizeUnit
   /** 内容变化时依次调用的根接口名称列表（预览中生效） */
   onChangeApis?: string[]
 }
@@ -168,10 +190,14 @@ export type ButtonProps = {
   /** 按钮文字，支持 {{var}} 插值 */
   text?: string
   buttonType?: ButtonType
-  /** 宽度（px），不设置时按内容自适应 */
+  /** 宽度，不设置时按内容自适应 */
   width?: number
-  /** 高度（px），不设置时按内容自适应 */
+  /** 宽度单位，默认 px */
+  widthUnit?: SizeUnit
+  /** 高度，不设置时按内容自适应 */
   height?: number
+  /** 高度单位，默认 px */
+  heightUnit?: SizeUnit
   /** 点击时依次调用的根接口名称列表（预览中生效） */
   onClickApis?: string[]
 }
@@ -200,10 +226,14 @@ export type SelectProps = {
   /** 必填时不允许清除 */
   required?: boolean
   placeholder?: string
-  /** 宽度（px），不设置时撑满可用空间 */
+  /** 宽度，不设置时撑满可用空间 */
   width?: number
-  /** 高度（px），不设置时使用默认高度 */
+  /** 宽度单位，默认 px */
+  widthUnit?: SizeUnit
+  /** 高度，不设置时使用默认高度 */
   height?: number
+  /** 高度单位，默认 px */
+  heightUnit?: SizeUnit
   /** 内容变化时依次调用的根接口名称列表（预览中生效） */
   onChangeApis?: string[]
 }
@@ -235,11 +265,58 @@ export type DatePickerProps = {
   endTime?: string
   /** 必填时不允许清除已选日期 */
   required?: boolean
-  /** 宽度（px），不设置时撑满可用空间 */
+  /** 宽度，不设置时撑满可用空间 */
   width?: number
+  /** 宽度单位，默认 px */
+  widthUnit?: SizeUnit
   placeholder?: string
   /** 内容变化时依次调用的根接口名称列表（预览中生效） */
   onChangeApis?: string[]
+}
+
+/* ---------- listTable 组件 ---------- */
+
+export interface ListTableColumn {
+  /** 行对象中的字段路径，支持 a.b */
+  key: string
+  /** 列标题 */
+  title: string
+  /** 列宽 */
+  width?: number
+  /** 列宽单位，默认 px */
+  widthUnit?: SizeUnit
+}
+
+export interface ListTableOperation {
+  id: string
+  text: string
+  color?: OperationColor
+  /** 二次确认标题，留空则不弹确认 */
+  confirmTitle?: string
+  confirmDescription?: string
+  /** 点击时依次调用的根接口名称列表（预览中生效） */
+  apis?: string[]
+}
+
+export type ListTableNodeProps = {
+  /** 绑定根变量名；变量值需为 JSON 数组 */
+  dataVariable?: string
+  columns: ListTableColumn[]
+  operations?: ListTableOperation[]
+  /** 操作列宽度 */
+  operationWidth?: number
+  /** 操作列宽度单位，默认 px */
+  operationWidthUnit?: SizeUnit
+  /** 行主键字段名，默认 id */
+  rowKey?: string
+  /** 宽度，不设置时撑满可用空间 */
+  width?: number
+  /** 宽度单位，默认 px */
+  widthUnit?: SizeUnit
+  /** 高度 */
+  height?: number
+  /** 高度单位，默认 px */
+  heightUnit?: SizeUnit
 }
 
 /* ---------- 根布局配置 ---------- */
@@ -290,9 +367,15 @@ export type RootProps = {
   gap: number
   background?: string
   width?: number
+  widthUnit?: SizeUnit
   height?: number
+  heightUnit?: SizeUnit
   alignItems?: FlexAlign
   justifyContent?: FlexJustify
+  /** 横向溢出（overflow-x） */
+  overflowX?: OverflowValue
+  /** 纵向溢出（overflow-y） */
+  overflowY?: OverflowValue
   /** 外部参数定义（可由使用者通过 LayoutPanel.params 覆盖） */
   params: SchemaField[]
   /** 根作用域变量 */

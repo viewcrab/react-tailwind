@@ -1,4 +1,9 @@
-import type { FlexAlign, FlexDirection, FlexJustify } from './types'
+import type {
+  FlexAlign,
+  FlexDirection,
+  FlexJustify,
+  OverflowValue,
+} from './types'
 
 export function toNonNegativeNumber(value: unknown, fallback: number): number {
   if (value === null || value === undefined || value === '') {
@@ -61,5 +66,15 @@ export function isFlexJustify(value: unknown): value is FlexJustify {
     value === 'space-between' ||
     value === 'space-around' ||
     value === 'space-evenly'
+  )
+}
+
+export function isOverflowValue(value: unknown): value is OverflowValue {
+  return (
+    value === 'visible' ||
+    value === 'hidden' ||
+    value === 'scroll' ||
+    value === 'auto' ||
+    value === 'clip'
   )
 }
