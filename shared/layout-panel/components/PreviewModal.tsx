@@ -1,7 +1,7 @@
 import { Modal } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { triggerRootApi } from '../api'
+import { parseApiResponse, readResponseField, triggerRootApi } from '../api'
 import type { ApiExecutor } from '../api'
 import type { VariableScope } from '../expression'
 import type { LayoutRegistry } from '../registry'
@@ -117,27 +117,68 @@ export default function PreviewModal({
       const assignments: VariableScope = {}
       const lines = results.map((result, index) => {
         const name = names[index]
-        const variable = apis.find((api) => api.name === name)?.resultVariable
+        const api = apis.find((item) => item.name === name)
+        const mappings =
+          api?.resultMappings?.filter(
+            (mapping) => mapping.field.length > 0 && mapping.variable.length > 0,
+          ) ?? []
 
-        if (result.status === 'fulfilled') {
+        if (result.status === 'rejected') {
+          return {
+            name,
+            targets: mappings.map((mapping) => mapping.variable),
+            ok: false,
+            message:
+              result.reason instanceof Error
+                ? result.reason.message
+                : String(result.reason),
+          }
+        }
+
+        // 未配置字段映射时保持旧行为：整个返回值赋给 resultVariable
+        if (mappings.length === 0) {
+          const variable = api?.resultVariable
           if (variable) {
             assignments[variable] = toScopeValue(result.value)
           }
           return {
             name,
-            variable,
+            targets: variable ? [variable] : [],
             ok: true,
             message: formatResult(result.value),
           }
         }
+
+        const parsed = parseApiResponse(result.value)
+        const targets = mappings.map((mapping) => mapping.variable)
+
+        // code 不是 0 / 200：不赋值，展示 msg 作为错误原因
+        if (!parsed.ok) {
+          return {
+            name,
+            targets,
+            ok: false,
+            message:
+              parsed.msg ||
+              (parsed.code === undefined
+                ? '响应不是带 code 的 JSON'
+                : `code=${parsed.code}`),
+          }
+        }
+
+        for (const mapping of mappings) {
+          assignments[mapping.variable] = toScopeValue(
+            readResponseField(parsed.payload, mapping.field),
+          )
+        }
+
         return {
           name,
-          variable,
-          ok: false,
-          message:
-            result.reason instanceof Error
-              ? result.reason.message
-              : String(result.reason),
+          targets,
+          ok: true,
+          message: [`code=${parsed.code}`, parsed.msg]
+            .filter(Boolean)
+            .join('，'),
         }
       })
 
@@ -146,9 +187,9 @@ export default function PreviewModal({
       }
 
       const describe = (line: (typeof lines)[number]) =>
-        `${line.name}${line.variable ? ` → ${line.variable}` : ''}：${
-          line.message
-        }`
+        `${line.name}${
+          line.targets.length > 0 ? ` → ${line.targets.join('、')}` : ''
+        }：${line.message}`
 
       const failed = lines.filter((line) => !line.ok)
       if (failed.length === 0) {

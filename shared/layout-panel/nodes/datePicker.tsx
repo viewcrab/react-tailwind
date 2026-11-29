@@ -632,6 +632,7 @@ export const datePickerDefinition: LayoutNodeDefinition<DatePickerProps> = {
   type: 'datePicker',
   label: '日期选择器',
   canHaveChildren: false,
+  resizable: 'width',
   defaultProps,
   style: (node) => ({
     display: 'flex',

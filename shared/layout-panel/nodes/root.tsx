@@ -36,6 +36,7 @@ import { createId } from '../tree'
 import type {
   ApiDefinition,
   ApiMethod,
+  ApiResultMapping,
   FlexAlign,
   FlexJustify,
   LayoutNodeDefinition,
@@ -77,6 +78,27 @@ function normalizeEntries(value: unknown): SchemaField[] {
     }))
 }
 
+function normalizeResultMappings(
+  value: unknown,
+): ApiResultMapping[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined
+  }
+  const mappings = value
+    .filter(
+      (item): item is Record<string, unknown> =>
+        typeof item === 'object' && item !== null,
+    )
+    .map((item) => ({
+      field: typeof item.field === 'string' ? item.field.trim() : '',
+      variable: typeof item.variable === 'string' ? item.variable.trim() : '',
+    }))
+    .filter(
+      (mapping) => mapping.field.length > 0 && mapping.variable.length > 0,
+    )
+  return mappings.length > 0 ? mappings : undefined
+}
+
 function normalizeApis(value: unknown): ApiDefinition[] {
   if (!Array.isArray(value)) {
     return []
@@ -96,6 +118,7 @@ function normalizeApis(value: unknown): ApiDefinition[] {
       url: typeof item.url === 'string' ? item.url : '',
       params: normalizeEntries(item.params),
       body: typeof item.body === 'string' ? item.body : undefined,
+      resultMappings: normalizeResultMappings(item.resultMappings),
       resultVariable:
         typeof item.resultVariable === 'string' && item.resultVariable
           ? item.resultVariable
@@ -231,27 +254,84 @@ function ApiEditor({
             }}
           />
 
-          <div className="lnp-api__assign">
-            <Typography.Text type="secondary">
-              返回值赋值给
-            </Typography.Text>
-            <AutoComplete
+          <Typography.Text type="secondary">
+            返回值赋值（code 为 0 / 200 时生效）
+          </Typography.Text>
+
+          <div className="lnp-schema">
+            {(api.resultMappings ?? []).map((mapping, index) => (
+              <div className="lnp-schema__row" key={index}>
+                <Input
+                  size="small"
+                  value={mapping.field}
+                  placeholder="返回字段，如 data.name"
+                  onChange={(event) => {
+                    const next = (api.resultMappings ?? []).map(
+                      (item, current) =>
+                        current === index
+                          ? { ...item, field: event.target.value }
+                          : item,
+                    )
+                    update(api.id, { resultMappings: next })
+                  }}
+                />
+                <AutoComplete
+                  size="small"
+                  value={mapping.variable}
+                  options={variables
+                    .filter((variable) => variable.key.length > 0)
+                    .map((variable) => ({ value: variable.key }))}
+                  placeholder="变量名"
+                  style={{ width: '100%' }}
+                  getPopupContainer={getFieldPopupContainer}
+                  onChange={(value) => {
+                    const next = (api.resultMappings ?? []).map(
+                      (item, current) =>
+                        current === index
+                          ? { ...item, variable: value.trim() }
+                          : item,
+                    )
+                    update(api.id, { resultMappings: next })
+                  }}
+                />
+                <Button
+                  type="text"
+                  size="small"
+                  danger
+                  aria-label="删除字段映射"
+                  onClick={() => {
+                    const next = (api.resultMappings ?? []).filter(
+                      (_, current) => current !== index,
+                    )
+                    update(api.id, {
+                      resultMappings: next.length > 0 ? next : undefined,
+                    })
+                  }}
+                >
+                  <TrashIcon />
+                </Button>
+              </div>
+            ))}
+
+            <Button
               size="small"
-              value={api.resultVariable ?? ''}
-              options={variables
-                .filter((variable) => variable.key.length > 0)
-                .map((variable) => ({ value: variable.key }))}
-              placeholder="变量名（留空不赋值）"
-              style={{ flex: 1 }}
-              getPopupContainer={getFieldPopupContainer}
-              onChange={(value) => {
-                const next = value.trim()
+              onClick={() => {
                 update(api.id, {
-                  resultVariable: next.length > 0 ? next : undefined,
+                  resultMappings: [
+                    ...(api.resultMappings ?? []),
+                    { field: '', variable: '' },
+                  ],
                 })
               }}
-            />
+            >
+              添加字段映射
+            </Button>
           </div>
+
+          <Typography.Text type="secondary">
+            返回值需为 JSON，必带 code、msg；code 为 0 或 200
+            视为成功，否则展示 msg 作为错误原因。
+          </Typography.Text>
 
           <div className="lnp-api__assign">
             <Typography.Text type="secondary">
@@ -496,7 +576,7 @@ export const rootDefinition: LayoutNodeDefinition<RootProps> = {
   type: 'root',
   label: '根布局',
   canHaveChildren: true,
-  resizable: true,
+  resizable: 'both',
   defaultProps,
   style: (node) => buildContainerStyle(node.props),
   render: ({ node, children, preview }) => (

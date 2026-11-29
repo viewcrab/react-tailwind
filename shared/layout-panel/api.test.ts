@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { resolveApiRequest, triggerRootApi } from './api'
+import {
+  isApiSuccessCode,
+  parseApiResponse,
+  readResponseField,
+  resolveApiRequest,
+  triggerRootApi,
+} from './api'
 import { buildScope } from './rootConfig'
 import type { ApiDefinition, LayoutNode } from './types'
 
@@ -107,5 +113,66 @@ describe('triggerRootApi', () => {
     await expect(
       triggerRootApi(createRoot(), 'missing', undefined, vi.fn()),
     ).rejects.toThrow('未找到接口：missing')
+  })
+})
+
+describe('isApiSuccessCode', () => {
+  it('只有 0 和 200 视为成功', () => {
+    expect(isApiSuccessCode(0)).toBe(true)
+    expect(isApiSuccessCode('0')).toBe(true)
+    expect(isApiSuccessCode(200)).toBe(true)
+    expect(isApiSuccessCode('200')).toBe(true)
+    expect(isApiSuccessCode(500)).toBe(false)
+    expect(isApiSuccessCode(undefined)).toBe(false)
+    expect(isApiSuccessCode('')).toBe(false)
+  })
+})
+
+describe('parseApiResponse', () => {
+  it('解析带 code / msg 的 JSON 响应', () => {
+    const parsed = parseApiResponse({ code: 0, msg: 'ok', data: { a: 1 } })
+
+    expect(parsed.ok).toBe(true)
+    expect(parsed.code).toBe(0)
+    expect(parsed.msg).toBe('ok')
+    expect(parsed.payload.data).toEqual({ a: 1 })
+  })
+
+  it('字符串 JSON 同样可以解析', () => {
+    const parsed = parseApiResponse('{"code":"200","msg":"success"}')
+
+    expect(parsed.ok).toBe(true)
+    expect(parsed.code).toBe('200')
+    expect(parsed.msg).toBe('success')
+  })
+
+  it('非成功 code 保留错误信息', () => {
+    const parsed = parseApiResponse({ code: 500, msg: '服务器错误' })
+
+    expect(parsed.ok).toBe(false)
+    expect(parsed.code).toBe(500)
+    expect(parsed.msg).toBe('服务器错误')
+  })
+
+  it('非 JSON / 非对象响应按失败处理', () => {
+    expect(parseApiResponse('RESULT').ok).toBe(false)
+    expect(parseApiResponse(null).ok).toBe(false)
+    expect(parseApiResponse([1, 2]).ok).toBe(false)
+  })
+})
+
+describe('readResponseField', () => {
+  it('支持点路径与数组下标', () => {
+    const payload = {
+      data: { user: { name: '张三' }, list: [{ id: 1 }] },
+    }
+
+    expect(readResponseField(payload, 'data.user.name')).toBe('张三')
+    expect(readResponseField(payload, 'data.list.0.id')).toBe(1)
+    expect(readResponseField(payload, 'data.missing')).toBeUndefined()
+  })
+
+  it('不读取原型链属性', () => {
+    expect(readResponseField({}, 'constructor')).toBeUndefined()
   })
 })

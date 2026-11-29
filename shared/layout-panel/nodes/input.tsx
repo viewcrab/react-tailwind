@@ -233,6 +233,7 @@ export const inputDefinition: LayoutNodeDefinition<InputProps> = {
   type: 'input',
   label: '输入框',
   canHaveChildren: false,
+  resizable: 'width',
   defaultProps,
   style: (node) => ({
     display: 'flex',

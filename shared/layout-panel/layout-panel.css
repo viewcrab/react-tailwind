@@ -169,6 +169,14 @@
     opacity: 1;
   }
 
+  .lnp-node__resize-handle[data-resize-mode='width'] {
+    cursor: ew-resize;
+  }
+
+  .lnp-node__resize-handle[data-resize-mode='height'] {
+    cursor: ns-resize;
+  }
+
   /* ---------- 拖拽落点提示 ---------- */
   .lnp-drop-line {
     position: absolute;
@@ -419,6 +427,12 @@
   .lnp-select {
     width: 100%;
     min-width: 0;
+  }
+
+  /* 固定高度时让 antd 内部选择器一起撑满 */
+  .lnp-select--sized .ant-select-selector {
+    height: 100%;
+    align-items: center;
   }
 
   /* 静态选项编辑：显示文字 / 值 / 删除 */

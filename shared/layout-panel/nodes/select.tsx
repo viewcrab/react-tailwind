@@ -190,11 +190,14 @@ function SelectNode({
   }
 
   const shared = {
-    className: 'lnp-select',
+    className:
+      props.height === undefined
+        ? 'lnp-select'
+        : 'lnp-select lnp-select--sized',
     options,
     allowClear: !props.required,
     placeholder: props.placeholder ?? '请选择',
-    style: props.width === undefined ? undefined : { width: props.width },
+    style: props.height === undefined ? undefined : { height: '100%' },
   }
 
   return multiple ? (
@@ -291,6 +294,7 @@ function SelectSettings({
     required,
     placeholder,
     width,
+    height,
     onChangeApis,
   } = node.props
 
@@ -393,19 +397,35 @@ function SelectSettings({
         />
       </Field>
 
-      <Field title="宽度（px）">
-        <InputNumber
-          min={0}
-          max={2000}
-          step={10}
-          value={width ?? null}
-          placeholder="自动"
-          style={{ width: '100%' }}
-          onChange={(value) => {
-            onChange({ width: toOptionalNumber(value) })
-          }}
-        />
-      </Field>
+      <div className="lnp-settings__row">
+        <Field title="宽度（px）">
+          <InputNumber
+            min={0}
+            max={2000}
+            step={10}
+            value={width ?? null}
+            placeholder="自动"
+            style={{ width: '100%' }}
+            onChange={(value) => {
+              onChange({ width: toOptionalNumber(value) })
+            }}
+          />
+        </Field>
+
+        <Field title="高度（px）">
+          <InputNumber
+            min={0}
+            max={2000}
+            step={10}
+            value={height ?? null}
+            placeholder="自动"
+            style={{ width: '100%' }}
+            onChange={(value) => {
+              onChange({ height: toOptionalNumber(value) })
+            }}
+          />
+        </Field>
+      </div>
 
       <Field title="内容变化触发接口">
         <Select<string[]>
@@ -443,13 +463,20 @@ export const selectDefinition: LayoutNodeDefinition<SelectProps> = {
   type: 'select',
   label: '下拉框',
   canHaveChildren: false,
+  resizable: 'both',
   defaultProps,
-  style: (node) => ({
-    display: 'flex',
-    minWidth: 0,
-    width: node.props.width,
-    flex: node.props.width === undefined ? '1 1 auto' : '0 0 auto',
-  }),
+  style: (node, { parent }) => {
+    const parentIsRow = parent?.props.direction === 'row'
+    const mainSize = parentIsRow ? node.props.width : node.props.height
+    return {
+      display: 'flex',
+      minWidth: 0,
+      minHeight: 0,
+      width: node.props.width,
+      height: node.props.height,
+      flex: mainSize === undefined ? '1 1 auto' : '0 0 auto',
+    }
+  },
   render: ({ node, scope, onParamChange, onTriggerApis }) => (
     <SelectNode
       node={node}
@@ -472,6 +499,7 @@ export const selectDefinition: LayoutNodeDefinition<SelectProps> = {
       required: raw.required === true,
       placeholder: toOptionalString(raw.placeholder),
       width: toOptionalNumber(raw.width),
+      height: toOptionalNumber(raw.height),
       onChangeApis: onChangeApis.length > 0 ? onChangeApis : undefined,
     }
   },

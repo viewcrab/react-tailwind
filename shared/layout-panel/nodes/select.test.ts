@@ -48,13 +48,17 @@ describe('selectDefinition.normalizeProps', () => {
     expect(props.required).toBe(true)
   })
 
-  it('保留多选设置', () => {
+  it('保留多选与宽高设置', () => {
     const props = selectDefinition.normalizeProps!({
       optionsSource: 'static',
       multiple: true,
+      width: '200',
+      height: '40',
     })
 
     expect(props.multiple).toBe(true)
+    expect(props.width).toBe(200)
+    expect(props.height).toBe(40)
   })
 })
 

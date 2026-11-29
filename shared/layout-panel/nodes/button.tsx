@@ -5,7 +5,7 @@ import type { MouseEvent } from 'react'
 import { Field, getFieldPopupContainer } from '../components/Fields'
 import { interpolate } from '../expression'
 import type { VariableScope } from '../expression'
-import { toApiNames } from '../normalize'
+import { toApiNames, toOptionalNumber } from '../normalize'
 import type {
   ButtonProps,
   ButtonType,
@@ -71,6 +71,10 @@ function ButtonNode({
       type={buttonType}
       loading={loading}
       autoInsertSpace={false}
+      style={{
+        width: node.props.width === undefined ? undefined : '100%',
+        height: node.props.height === undefined ? undefined : '100%',
+      }}
       onClick={handleClick}
     >
       {label}
@@ -83,7 +87,7 @@ function ButtonSettings({
   onChange,
   apis = [],
 }: SettingsProps<ButtonProps>) {
-  const { text, buttonType, onClickApis } = node.props
+  const { text, buttonType, width, height, onClickApis } = node.props
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -112,6 +116,36 @@ function ButtonSettings({
           }}
         />
       </Field>
+
+      <div className="lnp-settings__row">
+        <Field title="宽度（px）">
+          <InputNumber
+            min={0}
+            max={2000}
+            step={10}
+            value={width ?? null}
+            placeholder="自适应"
+            style={{ width: '100%' }}
+            onChange={(value) => {
+              onChange({ width: toOptionalNumber(value) })
+            }}
+          />
+        </Field>
+
+        <Field title="高度（px）">
+          <InputNumber
+            min={0}
+            max={2000}
+            step={10}
+            value={height ?? null}
+            placeholder="自适应"
+            style={{ width: '100%' }}
+            onChange={(value) => {
+              onChange({ height: toOptionalNumber(value) })
+            }}
+          />
+        </Field>
+      </div>
 
       <Field title="点击调用接口">
         <Select<string[]>
@@ -151,10 +185,14 @@ export const buttonDefinition: LayoutNodeDefinition<ButtonProps> = {
   canHaveChildren: false,
   // 按钮自身处理点击与 loading，预览层不再重复绑定点击
   clickBinding: false,
+  resizable: 'both',
   defaultProps,
-  style: () => ({
+  style: (node) => ({
     display: 'inline-flex',
     minWidth: 0,
+    minHeight: 0,
+    width: node.props.width,
+    height: node.props.height,
     flex: '0 0 auto',
   }),
   render: ({ node, scope, onTriggerApis }) => (
@@ -166,6 +204,8 @@ export const buttonDefinition: LayoutNodeDefinition<ButtonProps> = {
     return {
       text: typeof raw.text === 'string' ? raw.text : '按钮',
       buttonType: isButtonType(raw.buttonType) ? raw.buttonType : 'primary',
+      width: toOptionalNumber(raw.width),
+      height: toOptionalNumber(raw.height),
       onClickApis: onClickApis.length > 0 ? onClickApis : undefined,
     }
   },

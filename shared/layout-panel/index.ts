@@ -21,8 +21,18 @@ export { inputDefinition } from './nodes/input'
 export { rootDefinition } from './nodes/root'
 export { selectDefinition } from './nodes/select'
 
-export { resolveApiRequest, triggerRootApi } from './api'
-export type { ApiExecutor, ResolvedApiRequest } from './api'
+export {
+  isApiSuccessCode,
+  parseApiResponse,
+  readResponseField,
+  resolveApiRequest,
+  triggerRootApi,
+} from './api'
+export type {
+  ApiExecutor,
+  ParsedApiResponse,
+  ResolvedApiRequest,
+} from './api'
 
 export {
   buildScope,
@@ -63,6 +73,7 @@ export {
 export type {
   ApiDefinition,
   ApiMethod,
+  ApiResultMapping,
   ButtonProps,
   ButtonType,
   DatePickerProps,
@@ -80,6 +91,7 @@ export type {
   LayoutNodeDefinition,
   LayoutNodeProps,
   LayoutNodeRenderContext,
+  ResizeMode,
   RootProps,
   SchemaField,
   SelectOption,

@@ -5,6 +5,9 @@ import type { VariableScope } from './expression'
 /** 节点 props 的统一擦除类型（异构树在运行时共用这一层） */
 export type LayoutNodeProps = Record<string, unknown>
 
+/** 拖拽调整尺寸的方向：仅宽 / 仅高 / 宽高 */
+export type ResizeMode = 'width' | 'height' | 'both'
+
 /**
  * 布局树节点。
  * - `type` 对应注册表中的组件类型（v1 为 `flex`）；
@@ -84,13 +87,13 @@ export interface LayoutNodeDefinition<P extends object = LayoutNodeProps> {
   normalizeProps?: (raw: Record<string, unknown>) => P
   /** 拖拽落点计算使用的方向（默认 vertical） */
   dropOrientation?: (node: LayoutNode<P>) => 'horizontal' | 'vertical'
+  /** 是否允许在编辑器中拖动改变宽 / 高（写回 width / height props） */
+  resizable?: ResizeMode
   /**
    * 是否由预览层统一处理 onClickApis 点击绑定（默认 true）。
    * 组件自身处理点击时（如 button）设为 false，避免重复触发。
    */
   clickBinding?: boolean
-  /** 选中后是否显示拖拽缩放手柄（组件支持 width / height 时使用） */
-  resizable?: boolean
 }
 
 /* ---------- flex 组件 ---------- */
@@ -165,6 +168,10 @@ export type ButtonProps = {
   /** 按钮文字，支持 {{var}} 插值 */
   text?: string
   buttonType?: ButtonType
+  /** 宽度（px），不设置时按内容自适应 */
+  width?: number
+  /** 高度（px），不设置时按内容自适应 */
+  height?: number
   /** 点击时依次调用的根接口名称列表（预览中生效） */
   onClickApis?: string[]
 }
@@ -195,6 +202,8 @@ export type SelectProps = {
   placeholder?: string
   /** 宽度（px），不设置时撑满可用空间 */
   width?: number
+  /** 高度（px），不设置时使用默认高度 */
+  height?: number
   /** 内容变化时依次调用的根接口名称列表（预览中生效） */
   onChangeApis?: string[]
 }
@@ -244,6 +253,14 @@ export interface SchemaField {
 
 export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
+/** 响应字段 → 根变量的映射 */
+export interface ApiResultMapping {
+  /** 返回 JSON 中的字段路径，支持 a.b 形式 */
+  field: string
+  /** 赋值给根布局中的哪个变量 */
+  variable: string
+}
+
 /** 根布局上定义的 HTTP 接口 */
 export interface ApiDefinition {
   id: string
@@ -256,7 +273,12 @@ export interface ApiDefinition {
   params: SchemaField[]
   /** 请求体 JSON（非 GET/DELETE），支持 {{var}} 插值 */
   body?: string
-  /** 调用成功后，把返回值赋值给根作用域中的哪个变量（留空不赋值） */
+  /**
+   * 成功（返回 JSON 的 code 为 0 或 200）后，
+   * 把响应字段赋值给对应的根变量。
+   */
+  resultMappings?: ApiResultMapping[]
+  /** 兼容旧配置：不校验 code，把整个返回值赋值给该变量 */
   resultVariable?: string
   /** 进入时自动执行（每个预览会话执行一次） */
   autoRun?: boolean

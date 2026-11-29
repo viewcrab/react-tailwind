@@ -509,6 +509,128 @@ describe('LayoutPanel 渲染与属性编辑', () => {
     expect(await within(dialog).findByText('RESULT')).toBeInTheDocument()
   })
 
+  it('code 为 0 时按字段映射赋值给变量', async () => {
+    const executor = vi.fn(async () => ({
+      code: 0,
+      msg: 'ok',
+      data: { title: '映射标题' },
+    }))
+    const root: LayoutNode = {
+      id: 'root',
+      type: 'root',
+      props: {
+        direction: 'column',
+        gap: 8,
+        params: [],
+        variables: [{ key: 'title', value: '' }],
+        apis: [
+          {
+            id: 'api',
+            name: 'load',
+            method: 'GET',
+            url: '/api/load',
+            params: [],
+            resultMappings: [{ field: 'data.title', variable: 'title' }],
+          },
+        ],
+      },
+      children: [
+        {
+          id: 'child',
+          type: 'flex',
+          props: {
+            direction: 'column',
+            flex: 1,
+            gap: 0,
+            text: '{{title}}',
+            onClickApis: ['load'],
+          },
+          children: [],
+        },
+      ],
+    }
+
+    const { container } = render(
+      <LayoutPanel
+        defaultValue={root}
+        storageKey={false}
+        apiExecutor={executor}
+      />,
+    )
+
+    const childEl = nodeEl(container, 'child')
+    activateNode(childEl)
+    fireEvent.click(within(toolbarOf(childEl)).getByLabelText('预览'))
+
+    const dialog = await screen.findByRole('dialog')
+    const previewNode = dialog.querySelector('[data-preview-action="load"]')
+    fireEvent.click(previewNode as HTMLElement)
+
+    expect(await within(dialog).findByText('映射标题')).toBeInTheDocument()
+    expect(await within(dialog).findByText(/code=0/)).toBeInTheDocument()
+  })
+
+  it('code 非 0 / 200 时不赋值并展示 msg', async () => {
+    const executor = vi.fn(async () => ({
+      code: 500,
+      msg: '服务器错误',
+      data: { title: '不应显示' },
+    }))
+    const root: LayoutNode = {
+      id: 'root',
+      type: 'root',
+      props: {
+        direction: 'column',
+        gap: 8,
+        params: [],
+        variables: [{ key: 'title', value: '' }],
+        apis: [
+          {
+            id: 'api',
+            name: 'load',
+            method: 'GET',
+            url: '/api/load',
+            params: [],
+            resultMappings: [{ field: 'data.title', variable: 'title' }],
+          },
+        ],
+      },
+      children: [
+        {
+          id: 'child',
+          type: 'flex',
+          props: {
+            direction: 'column',
+            flex: 1,
+            gap: 0,
+            text: '{{title}}',
+            onClickApis: ['load'],
+          },
+          children: [],
+        },
+      ],
+    }
+
+    const { container } = render(
+      <LayoutPanel
+        defaultValue={root}
+        storageKey={false}
+        apiExecutor={executor}
+      />,
+    )
+
+    const childEl = nodeEl(container, 'child')
+    activateNode(childEl)
+    fireEvent.click(within(toolbarOf(childEl)).getByLabelText('预览'))
+
+    const dialog = await screen.findByRole('dialog')
+    const previewNode = dialog.querySelector('[data-preview-action="load"]')
+    fireEvent.click(previewNode as HTMLElement)
+
+    expect(await within(dialog).findByText(/服务器错误/)).toBeInTheDocument()
+    expect(within(dialog).queryByText('不应显示')).toBeNull()
+  })
+
   it('根节点没有拖动 / 更多操作，但可以添加子节点', () => {
     const { container } = renderPanel()
     const root = nodeEl(container, 'root')
@@ -835,6 +957,88 @@ describe('拖拽缩放', () => {
     const nextRoot = onChange.mock.lastCall?.[0] as LayoutNode
     expect(nextRoot.children[0].props.width).toBe(160)
     expect(nextRoot.children[0].props.height).toBe(80)
+  })
+
+  it('下拉框拖动时同时写回宽高', () => {
+    const onChange = vi.fn()
+    const root: LayoutNode = {
+      id: 'root',
+      type: 'flex',
+      props: { direction: 'column', flex: 1, gap: 8 },
+      children: [
+        {
+          id: 'select',
+          type: 'select',
+          props: { optionsSource: 'static', options: [] },
+          children: [],
+        },
+      ],
+    }
+
+    const { container } = render(
+      <LayoutPanel
+        defaultValue={root}
+        storageKey={false}
+        onChange={onChange}
+      />,
+    )
+    const selectEl = nodeEl(container, 'select')
+    activateNode(selectEl)
+
+    const handle = selectEl.querySelector('.lnp-node__resize-handle')
+    expect(handle).not.toBeNull()
+
+    fireEvent.pointerDown(handle as HTMLElement, {
+      clientX: 100,
+      clientY: 100,
+    })
+    fireEvent.pointerMove(window, { clientX: 200, clientY: 300 })
+    fireEvent.pointerUp(window)
+
+    const nextRoot = onChange.mock.lastCall?.[0] as LayoutNode
+    expect(nextRoot.children[0].props.width).toBe(100)
+    expect(nextRoot.children[0].props.height).toBe(200)
+  })
+
+  it('按钮拖动时同时写回宽高', () => {
+    const onChange = vi.fn()
+    const root: LayoutNode = {
+      id: 'root',
+      type: 'flex',
+      props: { direction: 'column', flex: 1, gap: 8 },
+      children: [
+        {
+          id: 'button',
+          type: 'button',
+          props: { text: '按钮', buttonType: 'primary' },
+          children: [],
+        },
+      ],
+    }
+
+    const { container } = render(
+      <LayoutPanel
+        defaultValue={root}
+        storageKey={false}
+        onChange={onChange}
+      />,
+    )
+    const buttonEl = nodeEl(container, 'button')
+    activateNode(buttonEl)
+
+    const handle = buttonEl.querySelector('.lnp-node__resize-handle')
+    expect(handle).not.toBeNull()
+
+    fireEvent.pointerDown(handle as HTMLElement, {
+      clientX: 100,
+      clientY: 100,
+    })
+    fireEvent.pointerMove(window, { clientX: 250, clientY: 160 })
+    fireEvent.pointerUp(window)
+
+    const nextRoot = onChange.mock.lastCall?.[0] as LayoutNode
+    expect(nextRoot.children[0].props.width).toBe(150)
+    expect(nextRoot.children[0].props.height).toBe(60)
   })
 })
 

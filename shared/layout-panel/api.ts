@@ -86,3 +86,85 @@ export function triggerRootApi(
   const scope = { ...buildScope(root, runtimeParams), ...scopeOverride }
   return executor(resolveApiRequest(api, scope))
 }
+
+/** 接口约定的成功 code：0 或 200 */
+export function isApiSuccessCode(code: unknown): boolean {
+  if (code === null || code === undefined || code === '') {
+    return false
+  }
+  const parsed = Number(code)
+  return parsed === 0 || parsed === 200
+}
+
+/** 按 `a.b.c` 路径读取响应字段（只读自有属性） */
+export function readResponseField(
+  payload: Record<string, unknown>,
+  field: string,
+): unknown {
+  const path = field.split('.').filter((key) => key.length > 0)
+  let current: unknown = payload
+
+  for (const key of path) {
+    if (typeof current !== 'object' || current === null) {
+      return undefined
+    }
+    if (!Object.prototype.hasOwnProperty.call(current, key)) {
+      return undefined
+    }
+    current = (current as Record<string, unknown>)[key]
+  }
+
+  return current
+}
+
+export interface ParsedApiResponse {
+  /** code 为 0 / 200 */
+  ok: boolean
+  code: number | string | undefined
+  /** 错误原因（成功时也可作为提示） */
+  msg: string
+  /** 解析后的响应对象 */
+  payload: Record<string, unknown>
+}
+
+/**
+ * 解析接口返回值：约定为带 code / msg 的 JSON 对象。
+ * 非 JSON 或非对象时 payload 为空、ok 为 false。
+ */
+export function parseApiResponse(value: unknown): ParsedApiResponse {
+  let payload: Record<string, unknown> = {}
+
+  if (typeof value === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (
+        typeof parsed === 'object' &&
+        parsed !== null &&
+        !Array.isArray(parsed)
+      ) {
+        payload = parsed as Record<string, unknown>
+      }
+    } catch {
+      // 非 JSON 响应按失败处理
+    }
+  } else if (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value)
+  ) {
+    payload = value as Record<string, unknown>
+  }
+
+  const rawCode = payload.code
+  const code =
+    typeof rawCode === 'string' || typeof rawCode === 'number'
+      ? rawCode
+      : undefined
+
+  return {
+    ok: isApiSuccessCode(rawCode),
+    code,
+    msg: typeof payload.msg === 'string' ? payload.msg : '',
+    payload,
+  }
+}

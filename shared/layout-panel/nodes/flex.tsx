@@ -297,7 +297,7 @@ export const flexDefinition: LayoutNodeDefinition<FlexProps> = {
   type: 'flex',
   label: 'Flex 容器',
   canHaveChildren: true,
-  resizable: true,
+  resizable: 'both',
   defaultProps,
   style: (node, { isRoot, parent }) => {
     const { flex, width, height } = node.props
