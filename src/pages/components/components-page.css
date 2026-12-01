@@ -147,10 +147,19 @@
   gap: var(--space-3);
 }
 
+/* 「查看代码」折叠面板：去掉默认内边距，与内容左对齐 */
+.components-page__code .ant-collapse-header {
+  padding-inline: 0;
+}
+
+.components-page__code .ant-collapse-content-box {
+  padding: 0;
+}
+
 .components-page__code-label {
-  font-size: var(--text-xs);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
 }
 
 /* ---------- 演示区 ---------- */

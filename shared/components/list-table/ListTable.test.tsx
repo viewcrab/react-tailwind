@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import ListTable from './ListTable'
 import type { ExtendedColumnType } from './types'
@@ -146,5 +146,154 @@ describe('ListTable 表头筛选', () => {
         params: { startTime: '2024-01-01', endTime: '2024-01-31' },
       },
     )
+  })
+})
+
+describe('ListTable 列设置', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  const headerTexts = () =>
+    Array.from(document.querySelectorAll('.list-table__header-title')).map(
+      (cell) => cell.textContent?.trim(),
+    )
+
+  it('禁用列、拖拽排序并支持重置', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <ListTable<Row>
+        columns={columns}
+        dataSource={rows}
+        cacheId="settings-demo"
+      />,
+    )
+
+    expect(headerTexts()).toEqual(['名称', '状态', '创建时间'])
+
+    await user.click(screen.getByLabelText('列设置'))
+    expect(screen.getByText('列设置')).toBeInTheDocument()
+
+    // 关闭「状态」列开关即禁用该列
+    await user.click(screen.getByRole('switch', { name: '列开关 status' }))
+    expect(headerTexts()).toEqual(['名称', '创建时间'])
+    expect(
+      JSON.parse(
+        window.localStorage.getItem('settings-demohide') ?? '[]',
+      ),
+    ).toEqual(['status'])
+
+    // 再次打开恢复显示
+    await user.click(screen.getByRole('switch', { name: '列开关 status' }))
+    expect(headerTexts()).toEqual(['名称', '状态', '创建时间'])
+
+    // 拖拽「名称」到「创建时间」的位置
+    const items = document.querySelectorAll('.list-table__settings-item')
+    expect(items).toHaveLength(3)
+    fireEvent.dragStart(items[0]!)
+    fireEvent.dragOver(items[2]!)
+    fireEvent.drop(items[2]!)
+
+    await waitFor(() => {
+      expect(headerTexts()).toEqual(['状态', '创建时间', '名称'])
+    })
+    expect(
+      JSON.parse(
+        window.localStorage.getItem('settings-demosort') ?? '[]',
+      ),
+    ).toEqual(['status', 'createdAt', 'name'])
+
+    // 重置列排序与禁用状态
+    // antd 会在两个汉字的按钮文案中间插入空格（重 置）
+    await user.click(screen.getByRole('button', { name: /重\s*置/ }))
+
+    await waitFor(() => {
+      expect(headerTexts()).toEqual(['名称', '状态', '创建时间'])
+    })
+    expect(window.localStorage.getItem('settings-demosort')).toBeNull()
+    expect(window.localStorage.getItem('settings-demohide')).toBeNull()
+  })
+
+  it('没有 cacheId 时不展示列设置入口', () => {
+    render(<ListTable<Row> columns={columns} dataSource={rows} />)
+
+    expect(screen.queryByLabelText('列设置')).not.toBeInTheDocument()
+  })
+
+  it('cannotHide 列始终显示，且开关不可操作', async () => {
+    window.localStorage.setItem(
+      'lock-demohide',
+      JSON.stringify(['name']),
+    )
+    const user = userEvent.setup()
+
+    render(
+      <ListTable<Row>
+        columns={columns.map((column) =>
+          column.key === 'name' ? { ...column, cannotHide: true } : column,
+        )}
+        dataSource={rows}
+        cacheId="lock-demo"
+      />,
+    )
+
+    // 缓存里禁用了 name，但 cannotHide 列强制显示
+    expect(headerTexts()).toEqual(['名称', '状态', '创建时间'])
+
+    await user.click(screen.getByLabelText('列设置'))
+    expect(screen.getByText('必显')).toBeInTheDocument()
+    expect(
+      screen.getByRole('switch', { name: '列开关 name' }),
+    ).toBeDisabled()
+  })
+
+  it('禁用列必须至少保留一列', async () => {
+    const user = userEvent.setup()
+    const twoColumns: ExtendedColumnType<Row>[] = [
+      columns[0]!,
+      { title: '金额', dataIndex: 'amount', key: 'amount' },
+    ]
+
+    render(
+      <ListTable<Row>
+        columns={twoColumns}
+        dataSource={rows}
+        cacheId="last-column-demo"
+      />,
+    )
+
+    await user.click(screen.getByLabelText('列设置'))
+
+    // 两列时可以先禁用一列
+    await user.click(screen.getByRole('switch', { name: '列开关 amount' }))
+    expect(headerTexts()).toEqual(['名称'])
+
+    // 只剩一列时，该列开关被禁用，无法全部关闭
+    expect(
+      screen.getByRole('switch', { name: '列开关 name' }),
+    ).toBeDisabled()
+  })
+
+  it('旧缓存没有新增列时，新列默认显示并追加在末尾', () => {
+    window.localStorage.setItem(
+      'merge-demosort',
+      JSON.stringify(['status', 'name']),
+    )
+    window.localStorage.setItem(
+      'merge-demohide',
+      JSON.stringify(['status']),
+    )
+
+    render(
+      <ListTable<Row>
+        columns={columns}
+        dataSource={rows}
+        cacheId="merge-demo"
+      />,
+    )
+
+    // status 在缓存里被禁用；createdAt 不在旧缓存中，默认显示并排在末尾
+    expect(headerTexts()).toEqual(['名称', '创建时间'])
   })
 })

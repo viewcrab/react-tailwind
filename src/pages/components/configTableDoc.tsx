@@ -58,6 +58,8 @@ const basicExampleCode = `const columns: ExtendedColumnType<Order>[] = [
     dataIndex: 'orderNo',
     key: 'orderNo',
     width: 170,
+    // 必显列，列设置里不能被禁用
+    cannotHide: true,
     filter: { type: 'input', param: 'keyword', placeholder: '单号关键字' },
   },
   {
@@ -90,6 +92,8 @@ const operation: Operation<Order>[] = [
   columns={columns}
   dataSource={dataSource}
   rowKey="id"
+  // 传 cacheId 才会出现右上角的列设置入口
+  cacheId="order-list"
   params={params}
   onParamsChange={setParams}
   operation={operation}
@@ -141,7 +145,9 @@ export const configTableDoc: ComponentDoc = {
     '参数绑定：params 支持受控 / 非受控，onParamsChange 返回完整参数与本次变化详情',
     '日期区间：param 传 [开始, 结束] 时分别写入两个字段，也可传字符串写入数组',
     '操作列：二次确认、禁用、显隐、权限码过滤',
-    '高度自适应、列排序 / 隐藏缓存、行选择、展开行、虚拟滚动',
+    '列设置：悬停右上角设置图标，可拖拽排序、禁用列；需传 cacheId 才可配置',
+    '列可配置 cannotHide 设为必显列，禁用列时至少保留一列，缓存自动合并新增列',
+    '高度自适应、行选择、展开行、虚拟滚动',
   ],
   importCode: `import ListTable from '@shared/components/list-table'
 import type {
@@ -222,7 +228,8 @@ import type {
         {
           name: 'cacheId',
           type: 'string',
-          description: '列排序 / 隐藏配置的 localStorage key 前缀',
+          description:
+            '列排序 / 禁用配置的 localStorage key 前缀；不传时不展示列设置入口，也不能调整列',
         },
         {
           name: 'expandable / rowSelection / onRow / virtual',
@@ -258,6 +265,13 @@ import type {
           name: 'render',
           type: '(value, row, index) => ReactNode',
           description: '单元格渲染',
+        },
+        {
+          name: 'cannotHide',
+          type: 'boolean',
+          defaultValue: 'false',
+          description:
+            '必显列：列设置里始终显示、开关不可操作，缓存里被禁用也会强制显示',
         },
         {
           name: 'filter.type',
@@ -406,9 +420,9 @@ import type {
   examples: [
     {
       key: 'basic',
-      title: '基础用法：表头筛选 + 操作列',
+      title: '基础用法：表头筛选 + 操作列 + 列设置',
       description:
-        '列上配置 filter 后，表头会自动出现筛选控件；输入或选择会写入 params，示例中直接在前端按 params 过滤数据。',
+        '列上配置 filter 后，表头会自动出现筛选控件；输入或选择会写入 params，示例中直接在前端按 params 过滤数据。鼠标移到表格右上角可打开列设置：拖拽排序、关闭开关禁用列；示例中「单号」配置了 cannotHide，是必显列。',
       code: basicExampleCode,
       demo: <ConfigTableBasicDemo />,
     },

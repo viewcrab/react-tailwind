@@ -64,6 +64,8 @@ export type ExtendedColumnType<T> = Omit<TableColumnType<T>, 'key'> & {
   key: string | number
   /** 在表头渲染筛选控件，并绑定到 params */
   filter?: ListTableFilter
+  /** 该列不能被禁用隐藏，始终显示；列设置里开关不可操作 */
+  cannotHide?: boolean
 }
 
 export interface ConfirmDo {
@@ -111,7 +113,10 @@ export interface ListTableProps<T> {
   dataSource: T[]
   /** 尺寸变化回调：可用行数 / 可用高度 / 表头高度 */
   onHeight?: (sum: number, allHeight: number, headerHeight: number) => void
-  /** 列排序 / 隐藏配置的 localStorage key 前缀 */
+  /**
+   * 列排序 / 禁用配置的 localStorage key 前缀。
+   * 未传时不展示列设置入口，也不能调整列。
+   */
   cacheId?: string
   operation?: Operation<T>[]
   onOperation?: (id: string, row: T, index: number) => void

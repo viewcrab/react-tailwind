@@ -1,4 +1,4 @@
-import { Card, Empty, Table, Tabs, Tag, Typography } from 'antd'
+import { Card, Collapse, Empty, Table, Tabs, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import type { TableColumnsType, TabsProps } from 'antd'
 
@@ -94,13 +94,20 @@ function ExamplesPanel({ doc }: { doc: ComponentDoc }) {
 
           {example.demo}
 
-          <Typography.Text
-            type="secondary"
-            className="components-page__code-label"
-          >
-            示例代码
-          </Typography.Text>
-          <pre className="code-block">{example.code}</pre>
+          <Collapse
+            ghost
+            size="small"
+            className="components-page__code"
+            items={[
+              {
+                key: 'code',
+                label: (
+                  <span className="components-page__code-label">查看代码</span>
+                ),
+                children: <pre className="code-block">{example.code}</pre>,
+              },
+            ]}
+          />
         </Card>
       ))}
     </div>

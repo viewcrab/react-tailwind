@@ -17,6 +17,16 @@ describe('ComponentsPage smoke', () => {
     expect(screen.getByText('ListTable 组件属性')).toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: /使用实例/ }))
-    expect(screen.getByText('基础用法：表头筛选 + 操作列')).toBeInTheDocument()
+    expect(screen.getByText(/基础用法/)).toBeInTheDocument()
+
+    // 示例代码默认折叠，点击「查看代码」后展开
+    const codeToggles = screen.getAllByText('查看代码')
+    expect(codeToggles).toHaveLength(2)
+    expect(document.querySelector('.components-page__code pre')).toBeNull()
+
+    await user.click(codeToggles[0])
+    expect(
+      document.querySelector('.components-page__code pre'),
+    ).toHaveTextContent('const columns')
   })
 })

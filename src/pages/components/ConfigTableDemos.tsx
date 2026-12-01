@@ -109,6 +109,8 @@ export function ConfigTableBasicDemo() {
       dataIndex: 'orderNo',
       key: 'orderNo',
       width: 170,
+      // 必显列：列设置里不能被禁用
+      cannotHide: true,
       filter: { type: 'input', param: 'keyword', placeholder: '单号关键字' },
     },
     {
@@ -171,6 +173,8 @@ export function ConfigTableBasicDemo() {
           columns={columns}
           dataSource={dataSource}
           rowKey="id"
+          // 传 cacheId 后，鼠标移到表格右上角可打开列设置
+          cacheId="config-table-basic-demo"
           params={params}
           onParamsChange={(next) => {
             setParams(next)
@@ -260,6 +264,7 @@ export function ConfigTableDateRangeDemo() {
           columns={columns}
           dataSource={dataSource}
           rowKey="id"
+          cacheId="config-table-range-demo"
           params={params}
           onParamsChange={(next) => {
             setParams(next)
