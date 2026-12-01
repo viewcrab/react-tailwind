@@ -1254,4 +1254,40 @@ describe('列表表格组件', () => {
       })
     })
   })
+
+  it('可开启复选框行选择', () => {
+    const root = createListTableRoot()
+    root.children[0].props = {
+      ...root.children[0].props,
+      selectionType: 'checkbox',
+      selectionBinding: 'selectedIds',
+    }
+
+    const { container } = render(
+      <LayoutPanel defaultValue={root} storageKey={false} />,
+    )
+
+    expect(
+      container.querySelector('.ant-table-selection-column'),
+    ).not.toBeNull()
+    expect(container.querySelector('.ant-checkbox-input')).not.toBeNull()
+  })
+
+  it('可开启单选框行选择', () => {
+    const root = createListTableRoot()
+    root.children[0].props = {
+      ...root.children[0].props,
+      selectionType: 'radio',
+      selectionBinding: 'selectedId',
+    }
+
+    const { container } = render(
+      <LayoutPanel defaultValue={root} storageKey={false} />,
+    )
+
+    expect(
+      container.querySelector('.ant-table-selection-column'),
+    ).not.toBeNull()
+    expect(container.querySelector('.ant-radio-input')).not.toBeNull()
+  })
 })

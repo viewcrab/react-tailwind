@@ -117,6 +117,20 @@ describe('flexDefinition.render', () => {
     expect(html).toContain('font-size:20px')
   })
 
+  it('字号支持 rem 等单位', () => {
+    const html = renderToStaticMarkup(
+      <>
+        {flexDefinition.render!({
+          node: makeNode({ text: '你好', fontSize: 1.5, fontSizeUnit: 'rem' }),
+          children: null,
+          isRoot: false,
+        })}
+      </>,
+    )
+
+    expect(html).toContain('font-size:1.5rem')
+  })
+
   it('没有文字也没有子节点时显示空态', () => {
     const html = renderToStaticMarkup(
       <>
@@ -154,6 +168,7 @@ describe('flexDefinition.normalizeProps', () => {
       text: '文字',
       textColor: '',
       fontSize: '18',
+      fontSizeUnit: 'rem',
       width: '200',
       height: 'oops',
       alignItems: 'center',
@@ -170,6 +185,7 @@ describe('flexDefinition.normalizeProps', () => {
       text: '文字',
       textColor: undefined,
       fontSize: 18,
+      fontSizeUnit: 'rem',
       width: 200,
       height: undefined,
       alignItems: 'center',

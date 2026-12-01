@@ -143,8 +143,10 @@ export type FlexProps = {
   text?: string
   /** 文字颜色（CSS 颜色字符串） */
   textColor?: string
-  /** 字号（px） */
+  /** 字号 */
   fontSize?: number
+  /** 字号单位，默认 px */
+  fontSizeUnit?: SizeUnit
   /** 宽度 */
   width?: number
   /** 宽度单位，默认 px */
@@ -190,6 +192,10 @@ export type ButtonProps = {
   /** 按钮文字，支持 {{var}} 插值 */
   text?: string
   buttonType?: ButtonType
+  /** 文字大小 */
+  fontSize?: number
+  /** 文字大小单位，默认 px */
+  fontSizeUnit?: SizeUnit
   /** 宽度，不设置时按内容自适应 */
   width?: number
   /** 宽度单位，默认 px */
@@ -287,6 +293,9 @@ export interface ListTableColumn {
   widthUnit?: SizeUnit
 }
 
+/** 行选择方式：无 / 多选 checkbox / 单选 radio */
+export type ListTableSelectionType = 'none' | 'checkbox' | 'radio'
+
 export interface ListTableOperation {
   id: string
   text: string
@@ -307,6 +316,10 @@ export type ListTableNodeProps = {
   operationWidth?: number
   /** 操作列宽度单位，默认 px */
   operationWidthUnit?: SizeUnit
+  /** 行选择方式 */
+  selectionType?: ListTableSelectionType
+  /** 选择结果写入的根参数名；多选为英文逗号拼接 */
+  selectionBinding?: string
   /** 行主键字段名，默认 id */
   rowKey?: string
   /** 宽度，不设置时撑满可用空间 */

@@ -3,11 +3,13 @@ import {
   Button,
   Divider,
   Input,
+  Segmented,
   Select,
   Space,
   Typography,
 } from 'antd'
-import { useMemo } from 'react'
+import type { TableRowSelection } from 'antd/es/table/interface'
+import { useMemo, useState } from 'react'
 
 import ListTable from '../../compoents/list-table'
 import type {
@@ -36,6 +38,7 @@ import type {
   ListTableColumn,
   ListTableNodeProps,
   ListTableOperation,
+  ListTableSelectionType,
   SettingsProps,
   TriggerApisHandler,
 } from '../types'
@@ -78,7 +81,6 @@ const defaultProps: ListTableNodeProps = {
   columns: [],
   operations: [],
   rowKey: 'id',
-  height: 320,
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -90,6 +92,21 @@ function isOperationColor(value: unknown): value is OperationColor {
     typeof value === 'string' &&
     (OPERATION_COLORS as string[]).includes(value)
   )
+}
+
+const SELECTION_TYPE_OPTIONS: {
+  label: string
+  value: ListTableSelectionType
+}[] = [
+  { label: '无', value: 'none' },
+  { label: '多选 checkbox', value: 'checkbox' },
+  { label: '单选 radio', value: 'radio' },
+]
+
+function isListTableSelectionType(
+  value: unknown,
+): value is ListTableSelectionType {
+  return value === 'none' || value === 'checkbox' || value === 'radio'
 }
 
 /** 解析数据变量中的 JSON 数组 */
@@ -128,6 +145,27 @@ export function buildListTableRowScope(row: RowRecord): VariableScope {
   return scope
 }
 
+/** 解析绑定参数中的行选择值（多选为英文逗号拼接） */
+export function parseListTableSelection(
+  value: string | undefined,
+): string[] {
+  if (!value) {
+    return []
+  }
+  return value
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0)
+}
+
+/** 把行选择结果序列化进参数：单选只保留第一个，多选逗号拼接 */
+export function serializeListTableSelection(
+  values: string[],
+  type: ListTableSelectionType,
+): string {
+  return type === 'radio' ? (values[0] ?? '') : values.join(',')
+}
+
 function toCellText(value: unknown): string {
   if (value === null || value === undefined) {
     return ''
@@ -161,12 +199,14 @@ function buildColumns(
 interface ListTableRuntimeProps {
   node: LayoutNode<ListTableNodeProps>
   scope?: VariableScope
+  onParamChange?: (name: string, value: string) => void
   onTriggerApis?: TriggerApisHandler
 }
 
 function ListTableNode({
   node,
   scope,
+  onParamChange,
   onTriggerApis,
 }: ListTableRuntimeProps) {
   const props = node.props
@@ -175,6 +215,44 @@ function ListTableNode({
   const rows = parseListTableRows(
     dataVariable ? scope?.[dataVariable] : undefined,
   )
+
+  const selectionType = props.selectionType ?? 'none'
+  const selectionBinding =
+    typeof props.selectionBinding === 'string' ? props.selectionBinding : ''
+  const [localSelection, setLocalSelection] = useState<string[]>([])
+  const selectedValues = selectionBinding
+    ? parseListTableSelection(scope?.[selectionBinding])
+    : localSelection
+  const rowKeyField = props.rowKey || 'id'
+  const selectedRowKeys =
+    selectionType === 'none'
+      ? []
+      : rows
+          .map((row) => row[rowKeyField])
+          .filter(
+            (key): key is string | number =>
+              typeof key === 'string' || typeof key === 'number',
+          )
+          .filter((key) => selectedValues.includes(String(key)))
+
+  const rowSelection: TableRowSelection<RowRecord> | undefined =
+    selectionType === 'none'
+      ? undefined
+      : {
+          type: selectionType === 'radio' ? 'radio' : 'checkbox',
+          selectedRowKeys,
+          onChange: (keys) => {
+            const values = keys.map(String)
+            if (!selectionBinding) {
+              setLocalSelection(values)
+              return
+            }
+            onParamChange?.(
+              selectionBinding,
+              serializeListTableSelection(values, selectionType),
+            )
+          },
+        }
 
   const columns = useMemo(
     () => buildColumns(props.columns ?? []),
@@ -228,7 +306,8 @@ function ListTableNode({
     <ListTable<RowRecord>
       columns={columns}
       dataSource={rows}
-      rowKey={props.rowKey || 'id'}
+      rowKey={rowKeyField}
+      rowSelection={rowSelection}
       operation={operations}
       operationWidth={formatSize(
         props.operationWidth,
@@ -446,6 +525,7 @@ function OperationEditor({
 function ListTableSettings({
   node,
   onChange,
+  params = [],
   variables = [],
   apis = [],
 }: SettingsProps<ListTableNodeProps>) {
@@ -455,6 +535,8 @@ function ListTableSettings({
     operations = [],
     operationWidth,
     operationWidthUnit,
+    selectionType = 'none',
+    selectionBinding,
     rowKey,
     width,
     widthUnit,
@@ -505,6 +587,48 @@ function ListTableSettings({
           onChange({ operations: next })
         }}
       />
+
+      <Divider titlePlacement="left" plain style={{ margin: 0 }}>
+        行选择
+      </Divider>
+
+      <Field title="选择方式">
+        <Segmented
+          block
+          options={SELECTION_TYPE_OPTIONS}
+          value={selectionType}
+          onChange={(value) => {
+            if (isListTableSelectionType(value)) {
+              onChange({ selectionType: value })
+            }
+          }}
+        />
+      </Field>
+
+      {selectionType !== 'none' ? (
+        <>
+          <Field title="选择结果绑定参数">
+            <AutoComplete
+              value={selectionBinding ?? ''}
+              options={params
+                .filter((param) => param.key.length > 0)
+                .map((param) => ({ value: param.key }))}
+              placeholder="参数名"
+              style={{ width: '100%' }}
+              getPopupContainer={getFieldPopupContainer}
+              onChange={(value) => {
+                onChange({
+                  selectionBinding: toOptionalString(value.trim()),
+                })
+              }}
+            />
+          </Field>
+
+          <Typography.Text type="secondary">
+            多选时参数值用英文逗号拼接；单选只保留一个值。
+          </Typography.Text>
+        </>
+      ) : null}
 
       <Divider titlePlacement="left" plain style={{ margin: 0 }}>
         尺寸
@@ -621,10 +745,11 @@ export const listTableDefinition: LayoutNodeDefinition<ListTableNodeProps> =
         flex: mainSize === undefined ? '1 1 auto' : '0 0 auto',
       }
     },
-    render: ({ node, scope, onTriggerApis }) => (
+    render: ({ node, scope, onParamChange, onTriggerApis }) => (
       <ListTableNode
         node={node}
         scope={scope}
+        onParamChange={onParamChange}
         onTriggerApis={onTriggerApis}
       />
     ),
@@ -637,6 +762,10 @@ export const listTableDefinition: LayoutNodeDefinition<ListTableNodeProps> =
       operationWidthUnit: isSizeUnit(raw.operationWidthUnit)
         ? raw.operationWidthUnit
         : undefined,
+      selectionType: isListTableSelectionType(raw.selectionType)
+        ? raw.selectionType
+        : undefined,
+      selectionBinding: toOptionalString(raw.selectionBinding),
       rowKey: toOptionalString(raw.rowKey),
       width: toOptionalNumber(raw.width),
       widthUnit: isSizeUnit(raw.widthUnit) ? raw.widthUnit : undefined,

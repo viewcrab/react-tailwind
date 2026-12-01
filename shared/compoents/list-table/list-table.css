@@ -11,14 +11,7 @@
   height: 100%;
 }
 
-.list-table--auto-height > div,
-.list-table--auto-height > div > div,
-.list-table--auto-height > div > div > div,
-.list-table--auto-height > div > div > div > div,
-.list-table--auto-height > div > div > div > div > div {
-  min-height: 100%;
-  height: 100%;
-}
+
 
 /* 操作列 */
 .list-table__operations {

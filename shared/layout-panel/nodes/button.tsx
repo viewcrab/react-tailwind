@@ -79,6 +79,7 @@ function ButtonNode({
       style={{
         width: node.props.width === undefined ? undefined : '100%',
         height: node.props.height === undefined ? undefined : '100%',
+        fontSize: formatSize(node.props.fontSize, node.props.fontSizeUnit),
       }}
       onClick={handleClick}
     >
@@ -95,6 +96,8 @@ function ButtonSettings({
   const {
     text,
     buttonType,
+    fontSize,
+    fontSizeUnit,
     width,
     widthUnit,
     height,
@@ -126,6 +129,19 @@ function ButtonSettings({
           getPopupContainer={getFieldPopupContainer}
           onChange={(value) => {
             onChange({ buttonType: value })
+          }}
+        />
+      </Field>
+
+      <Field title="文字大小">
+        <SizeInput
+          value={fontSize}
+          unit={fontSizeUnit}
+          placeholder="默认"
+          max={200}
+          step={1}
+          onChange={(next, unit) => {
+            onChange({ fontSize: next, fontSizeUnit: unit })
           }}
         />
       </Field>
@@ -213,6 +229,8 @@ export const buttonDefinition: LayoutNodeDefinition<ButtonProps> = {
     return {
       text: typeof raw.text === 'string' ? raw.text : '按钮',
       buttonType: isButtonType(raw.buttonType) ? raw.buttonType : 'primary',
+      fontSize: toOptionalNumber(raw.fontSize),
+      fontSizeUnit: isSizeUnit(raw.fontSizeUnit) ? raw.fontSizeUnit : undefined,
       width: toOptionalNumber(raw.width),
       widthUnit: isSizeUnit(raw.widthUnit) ? raw.widthUnit : undefined,
       height: toOptionalNumber(raw.height),
