@@ -20,6 +20,31 @@
   height: 100%;
 }
 
+/* 表头筛选：标题 + 控件上下排布 */
+.list-table__header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  white-space: normal;
+}
+
+.list-table__header-title {
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* 筛选控件不触发列排序，且铺满表头单元格 */
+.list-table__header-filter {
+  width: 100%;
+  cursor: default;
+}
+
+.list-table__header-filter .ant-select,
+.list-table__header-filter .ant-picker {
+  width: 100%;
+}
+
 /* 操作列 */
 .list-table__operations {
   display: flex;

@@ -102,6 +102,9 @@ interface ListTableProps<T> {
   rowKey?: string
   virtual?: boolean
   permissions?: string[]
+  params?: Record<string, unknown>
+  defaultParams?: Record<string, unknown>
+  onParamsChange?: (params: Record<string, unknown>, detail: ListTableParamsChange) => void
 }
 ```
 
@@ -121,6 +124,9 @@ interface ListTableProps<T> {
 | `rowSelection` | - | antd `TableRowSelection<T>` |
 | `onRow` | - | 行点击 / 行事件回调 |
 | `virtual` | `false` | 是否启用 antd 虚拟滚动 |
+| `params` | - | 表头筛选参数（受控），见第 5 节 |
+| `defaultParams` | - | 非受控时的初始参数 |
+| `onParamsChange` | - | 筛选参数变化回调：`(params, detail)` |
 
 ---
 
@@ -184,13 +190,115 @@ interface ConfirmDo {
 - `disabled`：按行禁用
 - `visible`：按行控制是否显示
 - `confirm`：配置后点击先弹出 `Popconfirm` 二次确认
-- `permission` / `permissionMode`：权限过滤，见第 5 节
+- `permission` / `permissionMode`：权限过滤，见第 6 节
 
 操作按钮使用 antd v6 的 `variant="link"` + `color`，在操作列内紧凑排布，默认自动换行。
 
 ---
 
-## 5. 权限过滤
+## 5. 表头筛选
+
+在列上配置 `filter`，表头标题下方会渲染筛选控件，控件值写入 `params` 对象的对应字段，可直接作为接口入参。
+
+```ts
+type ListTableFilterType =
+  | 'input'
+  | 'select'
+  | 'date'
+  | 'dateTime'
+  | 'dateRange'
+  | 'dateTimeRange'
+
+interface ListTableFilter {
+  type: ListTableFilterType
+  /** 绑定的参数名；范围控件可传 [开始参数名, 结束参数名] */
+  param: string | [string, string]
+  options?: { label: ReactNode; value: string | number }[]
+  placeholder?: string
+  rangePlaceholder?: [string, string]
+  allowClear?: boolean
+  /** 日期值格式，默认日期 YYYY-MM-DD、时间 YYYY-MM-DD HH:mm:ss */
+  format?: string
+  width?: number | string
+}
+```
+
+```tsx
+interface Order {
+  id: number
+  no: string
+  status: 'wait' | 'done'
+  createdAt: string
+}
+
+const columns: ExtendedColumnType<Order>[] = [
+  {
+    title: '单号',
+    dataIndex: 'no',
+    key: 'no',
+    width: 200,
+    filter: { type: 'input', param: 'keyword', placeholder: '单号关键字' },
+  },
+  {
+    title: '状态',
+    dataIndex: 'status',
+    key: 'status',
+    width: 160,
+    filter: {
+      type: 'select',
+      param: 'status',
+      options: [
+        { label: '待处理', value: 'wait' },
+        { label: '已完成', value: 'done' },
+      ],
+    },
+  },
+  {
+    title: '创建时间',
+    key: 'createdAt',
+    width: 260,
+    // 区间控件绑定开始 / 结束两个参数
+    filter: { type: 'dateRange', param: ['startTime', 'endTime'] },
+  },
+]
+
+function OrderList() {
+  const [params, setParams] = useState<Record<string, unknown>>({})
+
+  const search = () => {
+    // params 形如：{ keyword, status, startTime, endTime }
+    requestList(params)
+  }
+
+  return (
+    <div style={{ height: 480 }}>
+      <ListTable
+        columns={columns}
+        dataSource={rows}
+        params={params}
+        onParamsChange={setParams}
+      />
+    </div>
+  )
+}
+```
+
+说明：
+
+- **受控 / 非受控**：传 `params` 时以外部对象为准，组件不保存内部值；不传时组件内部维护，可用 `defaultParams` 给初始值。
+- `onParamsChange(params, detail)` 每次都返回**完整的参数对象**；`detail` 包含本次变化的 `param` / `value`，便于做防抖查询或重置分页。
+- **范围控件绑定**：
+  - `param: ['startTime', 'endTime']`：开始、结束分别写入两个字段；
+  - `param: 'timeRange'`：写入 `params.timeRange = ['开始', '结束']`。
+- 日期控件的值是**格式化后的字符串**，默认 `YYYY-MM-DD` / `YYYY-MM-DD HH:mm:ss`，可通过 `filter.format` 调整（如 `YYYY/MM/DD`）。
+- 清空控件（清空输入 / 点 clear）会**删除**对应参数，而不是写入空字符串。
+- 带有 `filter` 的列建议设置 `width`，否则筛选控件可能把列挤得很窄。
+- 表头控件点击已阻止冒泡，不会触发该列的排序。
+- 需要「查询 / 重置」按钮时，由使用方根据 `params` 自行实现。
+
+---
+
+## 6. 权限过滤
 
 组件不再依赖项目内的 permission store，由使用方传入权限码：
 
@@ -224,7 +332,7 @@ interface ConfirmDo {
 
 ---
 
-## 6. 高度自适应与 onHeight
+## 7. 高度自适应与 onHeight
 
 组件根节点是 `width: 100%; height: 100%` 的滚动容器，通过 `ResizeObserver` 监听 **父元素** 的高度：
 
@@ -249,7 +357,7 @@ onHeight={(rows, height, headerHeight) => {
 
 ---
 
-## 7. 列排序 / 隐藏缓存
+## 8. 列排序 / 隐藏缓存
 
 传入 `cacheId` 后，组件会在挂载时读取两个 localStorage key：
 
@@ -276,7 +384,7 @@ localStorage.setItem(`${cacheId}hide`, JSON.stringify(['createdAt']))
 
 ---
 
-## 8. 行选择 / 展开 / 行事件 / 虚拟滚动
+## 9. 行选择 / 展开 / 行事件 / 虚拟滚动
 
 直接透传 antd Table 属性：
 
@@ -306,7 +414,7 @@ const rowSelection: TableRowSelection<User> = {
 
 ---
 
-## 9. 样式与移动端
+## 10. 样式与移动端
 
 - 组件内部 `import './list-table.css'`，无需额外引入样式文件
 - CSS 只包含滚动容器、自动高度、操作按钮排布，不依赖 SCSS / Tailwind
@@ -315,7 +423,7 @@ const rowSelection: TableRowSelection<User> = {
 
 ---
 
-## 10. 文件说明
+## 11. 文件说明
 
 | 文件 | 说明 |
 | --- | --- |
@@ -327,6 +435,9 @@ const rowSelection: TableRowSelection<User> = {
 ```tsx
 import ListTable, {
   type ExtendedColumnType,
+  type ListTableFilter,
+  type ListTableFilterType,
+  type ListTableParamsChange,
   type ListTableProps,
   type Operation,
 } from '@shared/compoents/list-table'
@@ -334,7 +445,7 @@ import ListTable, {
 
 ---
 
-## 11. 在远程模块中使用
+## 12. 在远程模块中使用
 
 `modules/remote` 的 tsconfig 只包含 `shared/routePath.ts`，如需在远程应用使用本组件：
 
@@ -354,7 +465,7 @@ import ListTable from '@root/shared/compoents/list-table'
 
 ---
 
-## 12. 常见问题
+## 13. 常见问题
 
 | 现象 | 处理 |
 | --- | --- |
@@ -363,4 +474,4 @@ import ListTable from '@root/shared/compoents/list-table'
 | 列排序 / 隐藏不生效 | 确认 `cacheId` 一致、列 `key` 与缓存数组中的值一致；缓存只在挂载时读取 |
 | 表格高度计算偏小 / 偏大 | 检查 `rowHeight` 与实际行高是否一致，或表头是否有自定义高度 |
 | 虚拟滚动异常 | 给列设置明确 `width`，并确保 `scroll.x` / `scroll.y` 正常生效 |
-| 在远程应用引用失败 | 按第 11 节补充 tsconfig `include`，并使用 `@root/...` 路径 |
+| 在远程应用引用失败 | 按第 12 节补充 tsconfig `include`，并使用 `@root/...` 路径 |

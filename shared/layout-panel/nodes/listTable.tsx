@@ -9,12 +9,12 @@ import {
 } from 'antd'
 import { useMemo } from 'react'
 
-import ListTable from '../../compoents/list-table'
+import ListTable from '../../components/list-table'
 import type {
   ExtendedColumnType,
   Operation as ListTableOperationItem,
   OperationColor,
-} from '../../compoents/list-table'
+} from '../../components/list-table'
 import { readResponseField } from '../api'
 import {
   Field,

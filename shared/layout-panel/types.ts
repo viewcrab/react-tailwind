@@ -1,6 +1,6 @@
 import type { ComponentType, CSSProperties, ReactNode } from 'react'
 
-import type { OperationColor } from '../compoents/list-table/types'
+import type { OperationColor } from '../components/list-table/types'
 import type { VariableScope } from './expression'
 
 /** 节点 props 的统一擦除类型（异构树在运行时共用这一层） */
