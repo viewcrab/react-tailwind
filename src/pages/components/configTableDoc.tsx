@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 
-import {
-  ConfigTableBasicDemo,
-  ConfigTableDateRangeDemo,
-} from './ConfigTableDemos'
+import ConfigTableBasicDemo from './demos/ConfigTableBasicDemo'
+import ConfigTableDateRangeDemo from './demos/ConfigTableDateRangeDemo'
+// 直接读取示例源码，「查看代码」展示的就是示例的真实实现
+import basicDemoSource from './demos/ConfigTableBasicDemo.tsx?raw'
+import dateRangeDemoSource from './demos/ConfigTableDateRangeDemo.tsx?raw'
 
 /** 属性表格的一行 */
 export interface DocPropRow {
@@ -24,6 +25,8 @@ export interface DocExample {
   key: string
   title: string
   description?: string
+  /** 示例实现文件路径；「查看代码」展示的即该文件源码 */
+  file?: string
   code: string
   demo: ReactNode
 }
@@ -51,87 +54,6 @@ export interface DocCategory {
   title: string
   items: DocCategoryItem[]
 }
-
-const basicExampleCode = `const columns: ExtendedColumnType<Order>[] = [
-  {
-    title: '单号',
-    dataIndex: 'orderNo',
-    key: 'orderNo',
-    width: 170,
-    // 必显列，列设置里不能被禁用
-    cannotHide: true,
-    filter: { type: 'input', param: 'keyword', placeholder: '单号关键字' },
-  },
-  {
-    title: '状态',
-    dataIndex: 'status',
-    key: 'status',
-    width: 140,
-    filter: {
-      type: 'select',
-      param: 'status',
-      options: [
-        { label: '待处理', value: 'wait' },
-        { label: '已完成', value: 'done' },
-      ],
-    },
-  },
-]
-
-const operation: Operation<Order>[] = [
-  { id: 'edit', text: '编辑' },
-  {
-    id: 'delete',
-    text: '删除',
-    color: 'danger',
-    confirm: { title: '确认删除该订单？', description: '删除后不可恢复' },
-  },
-]
-
-<ListTable
-  columns={columns}
-  dataSource={dataSource}
-  rowKey="id"
-  // 传 cacheId 才会出现右上角的列设置入口
-  cacheId="order-list"
-  params={params}
-  onParamsChange={setParams}
-  operation={operation}
-  onOperation={(id, row) => {
-    if (id === 'delete') removeOrder(row.id)
-  }}
-/>`
-
-const dateRangeExampleCode = `const columns: ExtendedColumnType<Order>[] = [
-  { title: '单号', dataIndex: 'orderNo', key: 'orderNo', width: 170 },
-  {
-    title: '创建时间',
-    dataIndex: 'createdAt',
-    key: 'createdAt',
-    width: 280,
-    // 日期区间分别绑定开始 / 结束两个字段
-    filter: {
-      type: 'dateRange',
-      param: ['startTime', 'endTime'],
-      format: 'YYYY-MM-DD',
-    },
-  },
-]
-
-const [params, setParams] = useState({
-  startTime: '2024-01-01',
-  endTime: '2024-01-31',
-})
-
-<ListTable
-  columns={columns}
-  dataSource={dataSource}
-  params={params}
-  onParamsChange={(next) => {
-    setParams(next)
-    // 也可以在这里用 next 发起接口查询
-  }}
-/>`
 
 export const configTableDoc: ComponentDoc = {
   key: 'config-table',
@@ -423,7 +345,8 @@ import type {
       title: '基础用法：表头筛选 + 操作列 + 列设置',
       description:
         '列上配置 filter 后，表头会自动出现筛选控件；输入或选择会写入 params，示例中直接在前端按 params 过滤数据。鼠标移到表格右上角可打开列设置：拖拽排序、关闭开关禁用列；示例中「单号」配置了 cannotHide，是必显列。',
-      code: basicExampleCode,
+      file: 'src/pages/components/demos/ConfigTableBasicDemo.tsx',
+      code: basicDemoSource,
       demo: <ConfigTableBasicDemo />,
     },
     {
@@ -431,7 +354,8 @@ import type {
       title: '日期区间：分别绑定开始 / 结束',
       description:
         'dateRange 的 param 传 [开始字段, 结束字段]，选择区间后会分别写入 params.startTime 与 params.endTime。示例默认带初始区间。',
-      code: dateRangeExampleCode,
+      file: 'src/pages/components/demos/ConfigTableDateRangeDemo.tsx',
+      code: dateRangeDemoSource,
       demo: <ConfigTableDateRangeDemo />,
     },
   ],

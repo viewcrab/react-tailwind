@@ -162,6 +162,23 @@
   font-weight: var(--weight-medium);
 }
 
+.components-page__code-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.components-page__code-file {
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+/* 语法高亮：每个 token 行保留空行高度 */
+.components-page__code-block > div {
+  min-height: 1lh;
+}
+
 /* ---------- 演示区 ---------- */
 .component-demo {
   display: flex;

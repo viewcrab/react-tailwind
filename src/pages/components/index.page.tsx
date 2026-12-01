@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { TableColumnsType, TabsProps } from 'antd'
 
 import './components-page.css'
+import CodeBlock from './CodeBlock'
 import { componentDocs, docCategories } from './configTableDoc'
 import type { ComponentDoc, DocPropRow } from './configTableDoc'
 
@@ -50,7 +51,7 @@ function OverviewPanel({ doc }: { doc: ComponentDoc }) {
       </ul>
 
       <Card size="small" title="引入方式">
-        <pre className="code-block">{doc.importCode}</pre>
+        <CodeBlock code={doc.importCode} />
       </Card>
     </div>
   )
@@ -104,7 +105,16 @@ function ExamplesPanel({ doc }: { doc: ComponentDoc }) {
                 label: (
                   <span className="components-page__code-label">查看代码</span>
                 ),
-                children: <pre className="code-block">{example.code}</pre>,
+                children: (
+                  <div className="components-page__code-body">
+                    {example.file ? (
+                      <div className="components-page__code-file">
+                        {example.file}
+                      </div>
+                    ) : null}
+                    <CodeBlock code={example.code} />
+                  </div>
+                ),
               },
             ]}
           />
