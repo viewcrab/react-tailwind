@@ -10,9 +10,8 @@
 - 行选择、展开行、行事件、虚拟滚动：直接透传 antd Table 能力
 - 样式独立：组件内部引入 `list-table.css`，不依赖 SCSS 或 Tailwind 工具类
 
-> ⚠️ 当前实际目录为 `shared/compoents/list-table`（`compoents` 拼写多了一个 `o`），
-> 下文 import 均按实际路径书写；如果后续重命名为 `shared/components/list-table`，
-> 请同步替换所有引用路径。
+> 当前目录为 `shared/components/list-table`，下文统一使用
+> `@shared/components/list-table` 引入。
 
 ---
 
@@ -21,11 +20,11 @@
 ```tsx
 import { Tag } from 'antd'
 
-import ListTable from '@shared/compoents/list-table'
+import ListTable from '@shared/components/list-table'
 import type {
   ExtendedColumnType,
   Operation,
-} from '@shared/compoents/list-table'
+} from '@shared/components/list-table'
 
 interface User {
   id: number
@@ -440,7 +439,7 @@ import ListTable, {
   type ListTableParamsChange,
   type ListTableProps,
   type Operation,
-} from '@shared/compoents/list-table'
+} from '@shared/components/list-table'
 ```
 
 ---
@@ -453,14 +452,14 @@ import ListTable, {
 
 ```json
 {
-  "include": ["src", "../../shared/routePath.ts", "../../shared/compoents/list-table"]
+  "include": ["src", "../../shared/routePath.ts", "../../shared/components/list-table"]
 }
 ```
 
 2. 远程模块里使用 `@root` 别名引用：
 
 ```tsx
-import ListTable from '@root/shared/compoents/list-table'
+import ListTable from '@root/shared/components/list-table'
 ```
 
 ---
