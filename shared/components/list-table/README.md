@@ -7,6 +7,7 @@
 - 高度自适应：根据父容器高度计算表格滚动高度
 - 操作列：统一配置编辑 / 删除等操作，支持二次确认、禁用、显隐、权限过滤
 - 列设置：传入 `cacheId` 后，悬停右上角设置图标可拖拽排序、禁用列（可配置必显列）
+- 鼠标框选：开启 `selectable` 后按住鼠标拖动即可框选单元格区域，实时显示合计 / 最大值 / 最小值
 - 行选择、展开行、行事件、虚拟滚动：直接透传 antd Table 能力
 - 样式独立：组件内部引入 `list-table.css`，不依赖 SCSS 或 Tailwind 工具类
 
@@ -100,6 +101,7 @@ interface ListTableProps<T> {
   rowSelection?: TableRowSelection<T>
   rowKey?: string
   virtual?: boolean
+  selectable?: boolean
   permissions?: string[]
   params?: Record<string, unknown>
   defaultParams?: Record<string, unknown>
@@ -123,6 +125,7 @@ interface ListTableProps<T> {
 | `rowSelection` | - | antd `TableRowSelection<T>` |
 | `onRow` | - | 行点击 / 行事件回调 |
 | `virtual` | `false` | 是否启用 antd 虚拟滚动 |
+| `selectable` | `false` | 是否开启 Excel 式鼠标框选与统计浮层，见第 10 节 |
 | `params` | - | 表头筛选参数（受控），见第 5 节 |
 | `defaultParams` | - | 非受控时的初始参数 |
 | `onParamsChange` | - | 筛选参数变化回调：`(params, detail)` |
@@ -131,7 +134,7 @@ interface ListTableProps<T> {
 
 ## 3. 列定义
 
-`ExtendedColumnType<T>` 在 antd `TableColumnType<T>` 基础上 **要求 `key` 必填**，并扩展了 `filter` 与 `cannotHide`：
+`ExtendedColumnType<T>` 在 antd `TableColumnType<T>` 基础上 **要求 `key` 必填**，并扩展了 `filter`、`cannotHide` 与 `selectable`：
 
 ```ts
 import type { TableColumnType } from 'antd'
@@ -143,6 +146,8 @@ export type ExtendedColumnType<T> = Omit<TableColumnType<T>, 'key'> & {
   filter?: ListTableFilter
   /** 必显列：列设置里不能被禁用 */
   cannotHide?: boolean
+  /** 不参与鼠标框选与统计（表格开启 selectable 后可用） */
+  selectable?: boolean
 }
 ```
 
@@ -436,7 +441,47 @@ const rowSelection: TableRowSelection<User> = {
 
 ---
 
-## 10. 样式与移动端
+## 10. 鼠标框选（拖拽选中 + 合计 / 最大 / 最小）
+
+传入 `selectable` 即可开启 Excel 式鼠标框选：在任意数据单元格上**按住鼠标拖动**，选中一个矩形区域，右下角浮层实时显示选中区域的**单元格数、合计、最大值、最小值**。
+
+```tsx
+interface Stock {
+  id: number
+  name: string
+  price: number
+  qty: number
+  remark: string
+}
+
+const columns: ExtendedColumnType<Stock>[] = [
+  { title: '名称', dataIndex: 'name', key: 'name' },
+  { title: '单价', dataIndex: 'price', key: 'price' },
+  { title: '数量', dataIndex: 'qty', key: 'qty' },
+  // 备注列不参与框选和统计
+  { title: '备注', dataIndex: 'remark', key: 'remark', selectable: false },
+]
+
+<ListTable<Stock>
+  columns={columns}
+  dataSource={stocks}
+  rowKey="id"
+  selectable // 开启鼠标框选
+/>
+```
+
+说明：
+
+- **拖拽选中**：在单元格上按住鼠标开始，拖动经过的行列会扩展成矩形选区，松开鼠标结束；选中的单元格带主色描边高亮
+- **统计取值**：按单元格 `dataIndex` 的**原始值**（不是 render 结果）；`number` 与数字字符串（如 `'1,234.5'`、`'85%'`）都会参与统计；非数字值只计入单元格数，不参与合计 / 最大 / 最小
+- **无数字时**：选区里没有数字值会提示「选区无数字值」
+- **清除选区**：点击浮层「清除」按钮，或在表格外按下鼠标
+- **单列排除**：`selectable: false` 的列不能被拖拽选中，也不计入统计；操作列默认不参与
+- 框选状态只用于展示统计，与 `rowSelection`（行勾选）互相独立、互不干扰
+
+---
+
+## 11. 样式与移动端
 
 - 组件内部 `import './list-table.css'`，无需额外引入样式文件
 - CSS 只包含滚动容器、自动高度、操作按钮排布，不依赖 SCSS / Tailwind
@@ -445,7 +490,7 @@ const rowSelection: TableRowSelection<User> = {
 
 ---
 
-## 11. 文件说明
+## 12. 文件说明
 
 | 文件 | 说明 |
 | --- | --- |
@@ -467,7 +512,7 @@ import ListTable, {
 
 ---
 
-## 12. 在远程模块中使用
+## 13. 在远程模块中使用
 
 `modules/remote` 的 tsconfig 只包含 `shared/routePath.ts`，如需在远程应用使用本组件：
 
@@ -487,7 +532,7 @@ import ListTable from '@root/shared/components/list-table'
 
 ---
 
-## 13. 常见问题
+## 14. 常见问题
 
 | 现象 | 处理 |
 | --- | --- |
@@ -497,4 +542,4 @@ import ListTable from '@root/shared/components/list-table'
 | 列排序 / 禁用不生效 | 确认 `cacheId` 一致、列 `key` 与缓存数组中的值一致；缓存只在挂载时读取 |
 | 表格高度计算偏小 / 偏大 | 检查 `rowHeight` 与实际行高是否一致，或表头是否有自定义高度 |
 | 虚拟滚动异常 | 给列设置明确 `width`，并确保 `scroll.x` / `scroll.y` 正常生效 |
-| 在远程应用引用失败 | 按第 12 节补充 tsconfig `include`，并使用 `@root/...` 路径 |
+| 在远程应用引用失败 | 按第 13 节补充 tsconfig `include`，并使用 `@root/...` 路径 |

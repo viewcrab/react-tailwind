@@ -297,3 +297,121 @@ describe('ListTable 列设置', () => {
     expect(headerTexts()).toEqual(['名称', '创建时间'])
   })
 })
+
+describe('ListTable 鼠标框选', () => {
+  interface AmountRow {
+    id: number
+    name: string
+    amount: number
+    note: string
+  }
+
+  const amountRows: AmountRow[] = [
+    { id: 1, name: '甲', amount: 10, note: 'x' },
+    { id: 2, name: '乙', amount: 20, note: 'y' },
+    { id: 3, name: '丙', amount: 30, note: 'z' },
+  ]
+
+  const amountColumns: ExtendedColumnType<AmountRow>[] = [
+    { title: '名称', dataIndex: 'name', key: 'name' },
+    { title: '金额', dataIndex: 'amount', key: 'amount' },
+    { title: '备注', dataIndex: 'note', key: 'note', selectable: false },
+  ]
+
+  const renderSelectable = (props?: { selectable?: boolean }) =>
+    render(
+      <ListTable<AmountRow>
+        columns={amountColumns}
+        dataSource={amountRows}
+        selectable={props?.selectable ?? true}
+      />,
+    )
+
+  const selectableCells = () =>
+    Array.from(document.querySelectorAll('td.list-table__cell-selectable'))
+
+  it('拖动选中后显示合计 / 最大 / 最小', () => {
+    renderSelectable()
+
+    // 按下第 1 行「金额」，拖到第 3 行「金额」
+    const cells = selectableCells()
+    fireEvent.mouseDown(cells[1]!)
+    fireEvent.mouseOver(cells[5]!)
+    fireEvent.mouseUp(document.body)
+
+    expect(cells[1]!.classList.contains('list-table__cell-selected')).toBe(true)
+    expect(cells[5]!.classList.contains('list-table__cell-selected')).toBe(true)
+    expect(screen.getByText('3 个单元格已选')).toBeInTheDocument()
+    expect(screen.getByText('合计 60')).toBeInTheDocument()
+    expect(screen.getByText('最大 30')).toBeInTheDocument()
+    expect(screen.getByText('最小 10')).toBeInTheDocument()
+  })
+
+  it('selectable: false 的列不参与选区统计', () => {
+    renderSelectable()
+
+    // 从第 1 行「名称」拖到第 3 行「金额」，覆盖 3 行 × 2 列
+    const cells = selectableCells()
+    fireEvent.mouseDown(cells[0]!)
+    fireEvent.mouseOver(cells[5]!)
+    fireEvent.mouseUp(document.body)
+
+    expect(screen.getByText('6 个单元格已选')).toBeInTheDocument()
+    expect(screen.getByText('合计 60')).toBeInTheDocument()
+  })
+
+  it('选区没有数字值时给出提示', () => {
+    renderSelectable()
+
+    const cells = selectableCells()
+    fireEvent.mouseDown(cells[0]!)
+    fireEvent.mouseUp(document.body)
+
+    expect(screen.getByText('1 个单元格已选')).toBeInTheDocument()
+    expect(screen.getByText('选区无数字值')).toBeInTheDocument()
+    expect(screen.queryByText('合计 10')).not.toBeInTheDocument()
+  })
+
+  it('点击清除按钮后统计浮层消失', async () => {
+    const user = userEvent.setup()
+    renderSelectable()
+
+    const cells = selectableCells()
+    fireEvent.mouseDown(cells[1]!)
+    fireEvent.mouseUp(document.body)
+    expect(screen.getByText('1 个单元格已选')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '清除选区' }))
+    expect(screen.queryByText('1 个单元格已选')).not.toBeInTheDocument()
+  })
+
+  it('在表格外按下鼠标时清空选区', () => {
+    render(
+      <div>
+        <button type="button">表格外</button>
+        <ListTable<AmountRow>
+          columns={amountColumns}
+          dataSource={amountRows}
+          selectable
+        />
+      </div>,
+    )
+
+    const cells = selectableCells()
+    fireEvent.mouseDown(cells[1]!)
+    fireEvent.mouseUp(document.body)
+    expect(screen.getByText('1 个单元格已选')).toBeInTheDocument()
+
+    fireEvent.mouseDown(screen.getByText('表格外'))
+    expect(screen.queryByText('1 个单元格已选')).not.toBeInTheDocument()
+  })
+
+  it('未开启 selectable 时单元格不可框选', () => {
+    renderSelectable({ selectable: false })
+
+    expect(document.querySelector('td.list-table__cell-selectable')).toBeNull()
+
+    fireEvent.mouseDown(screen.getByText('甲'))
+    expect(screen.queryByText(/个单元格已选/)).not.toBeInTheDocument()
+  })
+})

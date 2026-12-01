@@ -175,6 +175,9 @@ export function ConfigTableBasicDemo() {
           rowKey="id"
           // 传 cacheId 后，鼠标移到表格右上角可打开列设置
           cacheId="config-table-basic-demo"
+          // 开启 Excel 式鼠标框选：按住单元格拖动即可选中区域，
+          // 右下角浮层显示选中区域的合计 / 最大值 / 最小值
+          selectable
           params={params}
           onParamsChange={(next) => {
             setParams(next)

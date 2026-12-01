@@ -146,6 +146,7 @@ export const configTableDoc: ComponentDoc = {
     '日期区间：param 传 [开始, 结束] 时分别写入两个字段，也可传字符串写入数组',
     '操作列：二次确认、禁用、显隐、权限码过滤',
     '列设置：悬停右上角设置图标，可拖拽排序、禁用列；需传 cacheId 才可配置',
+    '鼠标框选：开启 selectable 后按住鼠标拖动即可框选单元格，实时显示合计 / 最大 / 最小',
     '列可配置 cannotHide 设为必显列，禁用列时至少保留一列，缓存自动合并新增列',
     '高度自适应、行选择、展开行、虚拟滚动',
   ],
@@ -236,6 +237,13 @@ import type {
           type: 'antd 透传',
           description: '展开行、行选择、行事件、虚拟滚动',
         },
+        {
+          name: 'selectable',
+          type: 'boolean',
+          defaultValue: 'false',
+          description:
+            '开启 Excel 式鼠标框选：按住单元格拖动选中区域，浮层显示合计 / 最大 / 最小',
+        },
       ],
     },
     {
@@ -272,6 +280,12 @@ import type {
           defaultValue: 'false',
           description:
             '必显列：列设置里始终显示、开关不可操作，缓存里被禁用也会强制显示',
+        },
+        {
+          name: 'selectable',
+          type: 'boolean',
+          description:
+            '设为 false 时该列不参与鼠标框选与统计（表格需先开启 selectable）',
         },
         {
           name: 'filter.type',

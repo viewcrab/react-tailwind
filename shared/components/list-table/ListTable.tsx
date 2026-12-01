@@ -113,6 +113,90 @@ function sortColumns<T>(
   })
 }
 
+/* ---------- 鼠标框选（Excel 式拖拽选区） ---------- */
+
+interface SelectionCell {
+  row: number
+  col: number
+}
+
+interface SelectionRange {
+  anchor: SelectionCell
+  focus: SelectionCell
+}
+
+interface SelectionStats {
+  /** 参与选区的单元格数 */
+  count: number
+  /** 其中含数值的单元格数 */
+  numericCount: number
+  sum: number
+  max: number
+  min: number
+}
+
+const SELECTION_NUMBER_FORMATTER = new Intl.NumberFormat('zh-CN', {
+  maximumFractionDigits: 8,
+})
+
+function formatSelectionNumber(value: number): string {
+  return SELECTION_NUMBER_FORMATTER.format(value)
+}
+
+/** 单元格原始值转数字，非数字返回 undefined */
+function toSelectableNumber(value: unknown): number | undefined {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : undefined
+  }
+  if (typeof value === 'string') {
+    const text = value.replace(/[,，\s]/g, '').replace(/[%‰]$/, '')
+    if (text === '') {
+      return undefined
+    }
+    const num = Number(text)
+    return Number.isFinite(num) ? num : undefined
+  }
+  return undefined
+}
+
+/** 按 dataIndex（字符串 / 数字 / 路径数组）取单元格原始值 */
+function getCellRawValue<T>(
+  record: T,
+  dataIndex: ExtendedColumnType<T>['dataIndex'],
+): unknown {
+  if (Array.isArray(dataIndex)) {
+    let current: unknown = record
+    for (const key of dataIndex) {
+      if (current === null || current === undefined) {
+        return undefined
+      }
+      current = (current as Record<string | number, unknown>)[
+        key as string | number
+      ]
+    }
+    return current
+  }
+  if (typeof dataIndex === 'string' || typeof dataIndex === 'number') {
+    if (record === null || record === undefined) {
+      return undefined
+    }
+    return (record as Record<string | number, unknown>)[
+      dataIndex as string | number
+    ]
+  }
+  return undefined
+}
+
+/** 选区归一化为标准矩形 */
+function selectionBounds(range: SelectionRange) {
+  return {
+    rowStart: Math.min(range.anchor.row, range.focus.row),
+    rowEnd: Math.max(range.anchor.row, range.focus.row),
+    colStart: Math.min(range.anchor.col, range.focus.col),
+    colEnd: Math.max(range.anchor.col, range.focus.col),
+  }
+}
+
 const DEFAULT_ROW_HEIGHT = 39
 const MIN_TABLE_HEIGHT = 100
 const DEFAULT_DATE_FORMAT = 'YYYY-MM-DD'
@@ -449,6 +533,7 @@ export default function ListTable<T>({
   rowSelection,
   rowKey = 'id',
   virtual = false,
+  selectable = false,
   permissions = [],
   params,
   defaultParams,
@@ -468,15 +553,25 @@ export default function ListTable<T>({
   )
   const [settingsOpen, setSettingsOpen] = useState(false)
 
+  // 鼠标框选：选区 + 是否正在拖动
+  const [selection, setSelection] = useState<SelectionRange | null>(null)
+  const [isSelecting, setIsSelecting] = useState(false)
+
   const tableRef = useRef<HTMLDivElement>(null)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const onHeightRef = useRef(onHeight)
   const rowHeightRef = useRef(rowHeight)
+  /** 拖动中标记用 ref 读取，避免 onCell 闭包依赖 isSelecting 反复重建列 */
+  const isSelectingRef = useRef(false)
 
   useEffect(() => {
     onHeightRef.current = onHeight
     rowHeightRef.current = rowHeight
   })
+
+  useEffect(() => {
+    isSelectingRef.current = isSelecting
+  }, [isSelecting])
 
   // 根据父容器高度 + 表头高度计算表格可滚动高度
   useEffect(() => {
@@ -526,6 +621,34 @@ export default function ListTable<T>({
       }
     }
   }, [])
+
+  // 框选：松开鼠标结束拖动；在表格外按下鼠标时清空选区
+  useEffect(() => {
+    if (!selectable) {
+      return
+    }
+
+    const handleMouseUp = () => {
+      setIsSelecting(false)
+    }
+    const handleMouseDown = (event: MouseEvent) => {
+      const root = tableRef.current
+      if (
+        root &&
+        event.target instanceof Node &&
+        !root.contains(event.target)
+      ) {
+        setSelection(null)
+      }
+    }
+
+    window.addEventListener('mouseup', handleMouseUp)
+    window.addEventListener('mousedown', handleMouseDown)
+    return () => {
+      window.removeEventListener('mouseup', handleMouseUp)
+      window.removeEventListener('mousedown', handleMouseDown)
+    }
+  }, [selectable])
 
   /** 写回筛选参数：受控时交给外部，非受控时同步内部状态 */
   const handleFilterChange = useCallback(
@@ -702,7 +825,8 @@ export default function ListTable<T>({
     writeCachedKeys(`${cacheId}hide`, [])
   }
 
-  const calcColumns = useMemo(() => {
+  /** 实际展示的数据列（已应用排序 / 禁用 / 表头筛选，不含操作列） */
+  const dataColumns = useMemo(() => {
     let next: ExtendedColumnType<T>[] = [...columns]
 
     // 应用本地保存的列排序
@@ -715,6 +839,131 @@ export default function ListTable<T>({
 
     // 表头筛选控件
     next = next.map(injectFilterHeader)
+
+    return next
+  }, [columns, sortArr, hiddenKeys, injectFilterHeader])
+
+  /** 框选区域的统计：单元格数 + 数值的合计 / 最大 / 最小 */
+  const selectionStats = useMemo<SelectionStats | null>(() => {
+    if (!selectable || !selection) {
+      return null
+    }
+    const bounds = selectionBounds(selection)
+    const rowStart = Math.max(0, bounds.rowStart)
+    const rowEnd = Math.min(dataSource.length - 1, bounds.rowEnd)
+    const colStart = Math.max(0, bounds.colStart)
+    const colEnd = Math.min(dataColumns.length - 1, bounds.colEnd)
+    if (rowStart > rowEnd || colStart > colEnd) {
+      return null
+    }
+
+    let count = 0
+    let numericCount = 0
+    let sum = 0
+    let max = Number.NEGATIVE_INFINITY
+    let min = Number.POSITIVE_INFINITY
+
+    for (let row = rowStart; row <= rowEnd; row += 1) {
+      const record = dataSource[row]
+      if (record === undefined) {
+        continue
+      }
+      for (let col = colStart; col <= colEnd; col += 1) {
+        const column = dataColumns[col]
+        if (!column || column.selectable === false) {
+          continue
+        }
+        count += 1
+        const num = toSelectableNumber(
+          getCellRawValue(record, column.dataIndex),
+        )
+        if (num !== undefined) {
+          numericCount += 1
+          sum += num
+          if (num > max) {
+            max = num
+          }
+          if (num < min) {
+            min = num
+          }
+        }
+      }
+    }
+
+    if (count === 0) {
+      return null
+    }
+    return {
+      count,
+      numericCount,
+      sum,
+      max: numericCount > 0 ? max : 0,
+      min: numericCount > 0 ? min : 0,
+    }
+  }, [selectable, selection, dataSource, dataColumns])
+
+  const calcColumns = useMemo(() => {
+    let next = dataColumns
+    const bounds =
+      selectable && selection ? selectionBounds(selection) : null
+
+    // 鼠标框选：给参与列注入 mousedown / mouseenter + 高亮
+    if (selectable) {
+      next = next.map((column, index) => {
+        if (column.selectable === false) {
+          return column
+        }
+        const { onCell: originalOnCell } = column
+        return {
+          ...column,
+          onCell: (record: T, rowIndex?: number) => {
+            const row = rowIndex ?? 0
+            const base: HTMLAttributes<HTMLTableCellElement> =
+              originalOnCell?.(record, rowIndex) ?? {}
+            const classes = ['list-table__cell-selectable']
+            if (
+              bounds &&
+              row >= bounds.rowStart &&
+              row <= bounds.rowEnd &&
+              index >= bounds.colStart &&
+              index <= bounds.colEnd
+            ) {
+              classes.push('list-table__cell-selected')
+            }
+            const baseClassName =
+              typeof base.className === 'string' ? base.className : ''
+            return {
+              ...base,
+              className: baseClassName
+                ? `${baseClassName} ${classes.join(' ')}`
+                : classes.join(' '),
+              onMouseDown: (event) => {
+                if (event.button !== 0) {
+                  return
+                }
+                // 阻止原生文本选中，拖拽过程不产生浏览器选区
+                event.preventDefault()
+                setIsSelecting(true)
+                setSelection({
+                  anchor: { row, col: index },
+                  focus: { row, col: index },
+                })
+              },
+              onMouseEnter: () => {
+                if (!isSelectingRef.current) {
+                  return
+                }
+                setSelection((prev) =>
+                  prev
+                    ? { ...prev, focus: { row, col: index } }
+                    : prev,
+                )
+              },
+            }
+          },
+        }
+      })
+    }
 
     if (operation.length === 0) {
       return next
@@ -777,16 +1026,7 @@ export default function ListTable<T>({
         ),
       },
     ] as ExtendedColumnType<T>[]
-  }, [
-    columns,
-    sortArr,
-    hiddenKeys,
-    operation,
-    onOperation,
-    operationWidth,
-    permissions,
-    injectFilterHeader,
-  ])
+  }, [dataColumns, selectable, selection, operation, onOperation, operationWidth, permissions])
 
   const isScroll = useMemo(() => {
     const contentHeight = dataSource.length * rowHeight
@@ -794,7 +1034,9 @@ export default function ListTable<T>({
   }, [dataSource.length, rowHeight, tableHeight])
 
   return (
-    <div className="list-table">
+    <div
+      className={`list-table${isSelecting ? ' is-selecting' : ''}`}
+    >
       <div className="list-table__scroll" ref={tableRef}>
         <Table
           className={isScroll ? undefined : 'list-table--auto-height'}
@@ -845,6 +1087,43 @@ export default function ListTable<T>({
             <SettingIcon />
           </button>
         </Popover>
+      ) : null}
+
+      {/* 框选统计浮层：单元格数 + 合计 / 最大 / 最小 */}
+      {selectable && selectionStats ? (
+        <div
+          className="list-table__stats"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="list-table__stats-label">
+            {`${selectionStats.count} 个单元格已选`}
+          </span>
+          {selectionStats.numericCount > 0 ? (
+            <>
+              <span>{`合计 ${formatSelectionNumber(selectionStats.sum)}`}</span>
+              <span>
+                {`最大 ${formatSelectionNumber(selectionStats.max)}`}
+              </span>
+              <span>
+                {`最小 ${formatSelectionNumber(selectionStats.min)}`}
+              </span>
+            </>
+          ) : (
+            <span className="list-table__stats-muted">选区无数字值</span>
+          )}
+          <button
+            type="button"
+            className="list-table__stats-clear"
+            aria-label="清除选区"
+            title="清除选区"
+            onClick={() => {
+              setSelection(null)
+            }}
+          >
+            清除
+          </button>
+        </div>
       ) : null}
     </div>
   )
