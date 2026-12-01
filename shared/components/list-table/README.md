@@ -6,13 +6,12 @@
 
 - 高度自适应：根据父容器高度计算表格滚动高度
 - 操作列：统一配置编辑 / 删除等操作，支持二次确认、禁用、显隐、权限过滤
-- 列排序 / 隐藏：通过 `cacheId` 读取 localStorage 中保存的列配置
+- 列设置：传入 `cacheId` 后，悬停右上角设置图标可拖拽排序、禁用列（可配置必显列）
 - 行选择、展开行、行事件、虚拟滚动：直接透传 antd Table 能力
 - 样式独立：组件内部引入 `list-table.css`，不依赖 SCSS 或 Tailwind 工具类
 
-> ⚠️ 当前实际目录为 `shared/compoents/list-table`（`compoents` 拼写多了一个 `o`），
-> 下文 import 均按实际路径书写；如果后续重命名为 `shared/components/list-table`，
-> 请同步替换所有引用路径。
+> 当前目录为 `shared/components/list-table`，下文统一使用
+> `@shared/components/list-table` 引入。
 
 ---
 
@@ -21,11 +20,11 @@
 ```tsx
 import { Tag } from 'antd'
 
-import ListTable from '@shared/compoents/list-table'
+import ListTable from '@shared/components/list-table'
 import type {
   ExtendedColumnType,
   Operation,
-} from '@shared/compoents/list-table'
+} from '@shared/components/list-table'
 
 interface User {
   id: number
@@ -102,6 +101,9 @@ interface ListTableProps<T> {
   rowKey?: string
   virtual?: boolean
   permissions?: string[]
+  params?: Record<string, unknown>
+  defaultParams?: Record<string, unknown>
+  onParamsChange?: (params: Record<string, unknown>, detail: ListTableParamsChange) => void
 }
 ```
 
@@ -116,27 +118,35 @@ interface ListTableProps<T> {
 | `permissions` | `[]` | 当前用户权限码，用于过滤操作 |
 | `rowHeight` | `39` | 行高（用于计算可显示行数 / 是否出现滚动条） |
 | `onHeight` | - | 高度变化回调，防抖 200ms |
-| `cacheId` | - | 列排序 / 隐藏配置的 localStorage 前缀 |
+| `cacheId` | - | 列设置缓存前缀；不传时不展示列设置入口，也不能调整列 |
 | `expandable` | - | antd `ExpandableConfig<T>` |
 | `rowSelection` | - | antd `TableRowSelection<T>` |
 | `onRow` | - | 行点击 / 行事件回调 |
 | `virtual` | `false` | 是否启用 antd 虚拟滚动 |
+| `params` | - | 表头筛选参数（受控），见第 5 节 |
+| `defaultParams` | - | 非受控时的初始参数 |
+| `onParamsChange` | - | 筛选参数变化回调：`(params, detail)` |
 
 ---
 
 ## 3. 列定义
 
-`ExtendedColumnType<T>` 就是 antd 的 `TableColumnType<T>`，区别是 **`key` 必填**：
+`ExtendedColumnType<T>` 在 antd `TableColumnType<T>` 基础上 **要求 `key` 必填**，并扩展了 `filter` 与 `cannotHide`：
 
 ```ts
 import type { TableColumnType } from 'antd'
+import type { ListTableFilter } from '@shared/components/list-table'
 
 export type ExtendedColumnType<T> = Omit<TableColumnType<T>, 'key'> & {
   key: string | number
+  /** 表头筛选控件 */
+  filter?: ListTableFilter
+  /** 必显列：列设置里不能被禁用 */
+  cannotHide?: boolean
 }
 ```
 
-`key` 用于 `cacheId` 的列排序 / 隐藏，请保持稳定且唯一。
+`key` 用于 `cacheId` 的列排序 / 禁用，请保持稳定且唯一。
 
 ```tsx
 const columns: ExtendedColumnType<User>[] = [
@@ -184,13 +194,115 @@ interface ConfirmDo {
 - `disabled`：按行禁用
 - `visible`：按行控制是否显示
 - `confirm`：配置后点击先弹出 `Popconfirm` 二次确认
-- `permission` / `permissionMode`：权限过滤，见第 5 节
+- `permission` / `permissionMode`：权限过滤，见第 6 节
 
 操作按钮使用 antd v6 的 `variant="link"` + `color`，在操作列内紧凑排布，默认自动换行。
 
 ---
 
-## 5. 权限过滤
+## 5. 表头筛选
+
+在列上配置 `filter`，表头标题下方会渲染筛选控件，控件值写入 `params` 对象的对应字段，可直接作为接口入参。
+
+```ts
+type ListTableFilterType =
+  | 'input'
+  | 'select'
+  | 'date'
+  | 'dateTime'
+  | 'dateRange'
+  | 'dateTimeRange'
+
+interface ListTableFilter {
+  type: ListTableFilterType
+  /** 绑定的参数名；范围控件可传 [开始参数名, 结束参数名] */
+  param: string | [string, string]
+  options?: { label: ReactNode; value: string | number }[]
+  placeholder?: string
+  rangePlaceholder?: [string, string]
+  allowClear?: boolean
+  /** 日期值格式，默认日期 YYYY-MM-DD、时间 YYYY-MM-DD HH:mm:ss */
+  format?: string
+  width?: number | string
+}
+```
+
+```tsx
+interface Order {
+  id: number
+  no: string
+  status: 'wait' | 'done'
+  createdAt: string
+}
+
+const columns: ExtendedColumnType<Order>[] = [
+  {
+    title: '单号',
+    dataIndex: 'no',
+    key: 'no',
+    width: 200,
+    filter: { type: 'input', param: 'keyword', placeholder: '单号关键字' },
+  },
+  {
+    title: '状态',
+    dataIndex: 'status',
+    key: 'status',
+    width: 160,
+    filter: {
+      type: 'select',
+      param: 'status',
+      options: [
+        { label: '待处理', value: 'wait' },
+        { label: '已完成', value: 'done' },
+      ],
+    },
+  },
+  {
+    title: '创建时间',
+    key: 'createdAt',
+    width: 260,
+    // 区间控件绑定开始 / 结束两个参数
+    filter: { type: 'dateRange', param: ['startTime', 'endTime'] },
+  },
+]
+
+function OrderList() {
+  const [params, setParams] = useState<Record<string, unknown>>({})
+
+  const search = () => {
+    // params 形如：{ keyword, status, startTime, endTime }
+    requestList(params)
+  }
+
+  return (
+    <div style={{ height: 480 }}>
+      <ListTable
+        columns={columns}
+        dataSource={rows}
+        params={params}
+        onParamsChange={setParams}
+      />
+    </div>
+  )
+}
+```
+
+说明：
+
+- **受控 / 非受控**：传 `params` 时以外部对象为准，组件不保存内部值；不传时组件内部维护，可用 `defaultParams` 给初始值。
+- `onParamsChange(params, detail)` 每次都返回**完整的参数对象**；`detail` 包含本次变化的 `param` / `value`，便于做防抖查询或重置分页。
+- **范围控件绑定**：
+  - `param: ['startTime', 'endTime']`：开始、结束分别写入两个字段；
+  - `param: 'timeRange'`：写入 `params.timeRange = ['开始', '结束']`。
+- 日期控件的值是**格式化后的字符串**，默认 `YYYY-MM-DD` / `YYYY-MM-DD HH:mm:ss`，可通过 `filter.format` 调整（如 `YYYY/MM/DD`）。
+- 清空控件（清空输入 / 点 clear）会**删除**对应参数，而不是写入空字符串。
+- 带有 `filter` 的列建议设置 `width`，否则筛选控件可能把列挤得很窄。
+- 表头控件点击已阻止冒泡，不会触发该列的排序。
+- 需要「查询 / 重置」按钮时，由使用方根据 `params` 自行实现。
+
+---
+
+## 6. 权限过滤
 
 组件不再依赖项目内的 permission store，由使用方传入权限码：
 
@@ -224,7 +336,7 @@ interface ConfirmDo {
 
 ---
 
-## 6. 高度自适应与 onHeight
+## 7. 高度自适应与 onHeight
 
 组件根节点是 `width: 100%; height: 100%` 的滚动容器，通过 `ResizeObserver` 监听 **父元素** 的高度：
 
@@ -249,34 +361,52 @@ onHeight={(rows, height, headerHeight) => {
 
 ---
 
-## 7. 列排序 / 隐藏缓存
+## 8. 列设置（排序 / 禁用）
 
-传入 `cacheId` 后，组件会在挂载时读取两个 localStorage key：
+传入 `cacheId` 后，鼠标移到表格右上角会显示设置图标，点击打开「列设置」浮层：
+
+- 拖拽调整列顺序
+- 关闭开关禁用（隐藏）该列，列标题会加删除线
+- 重置：清空排序与禁用配置
+
+**不传 `cacheId` 时不展示列设置入口，也不能调整列。**
+
+```tsx
+<ListTable columns={columns} dataSource={users} cacheId="user-list" />
+```
+
+列配置项：
+
+```ts
+{
+  title: '姓名',
+  dataIndex: 'name',
+  key: 'name',
+  cannotHide: true, // 必显列：不能被禁用，开关不可操作
+}
+```
+
+规则：
+
+- **至少保留一列**：只剩一列可见时，该列开关会被禁用
+- **必显列**：`cannotHide: true` 的列不受缓存中的禁用配置影响，始终显示，开关禁用并标记「必显」
+- **缓存合并**：列顺序 / 禁用状态保存在 localStorage，缓存里没有的新增列会默认显示，并按原顺序追加到已排序的列之后
+- 操作列固定追加在最后，不参与排序和禁用
+- `cacheId` 对应的两个缓存 key：
 
 | key | 内容 | 作用 |
 | --- | --- | --- |
 | `${cacheId}sort` | `string[]` 列 key 数组 | 按数组顺序排列列，未列出的列保持原顺序排在后面 |
-| `${cacheId}hide` | `string[]` 列 key 数组 | 隐藏这些列 |
-
-```ts
-const cacheId = 'user-list'
-
-// 把「姓名 → 状态 → 创建时间」排到前面
-localStorage.setItem(`${cacheId}sort`, JSON.stringify(['name', 'status', 'createdAt']))
-
-// 隐藏「创建时间」列
-localStorage.setItem(`${cacheId}hide`, JSON.stringify(['createdAt']))
-```
+| `${cacheId}hide` | `string[]` 列 key 数组 | 禁用（隐藏）这些列 |
 
 说明：
 
-- 缓存只在组件 **首次挂载时读取一次**，运行中修改 localStorage 不会自动生效
-- 组件只负责读取，列设置弹窗 / 保存逻辑由使用方自行实现
-- 操作列固定追加在最后，不参与排序和隐藏
+- 设置浮层内的调整会即时生效并写入 localStorage
+- 缓存只在组件 **首次挂载时读取一次**，运行中直接改 localStorage 不会自动生效
 
 ---
 
-## 8. 行选择 / 展开 / 行事件 / 虚拟滚动
+## 9. 行选择 / 展开 / 行事件 / 虚拟滚动
 
 直接透传 antd Table 属性：
 
@@ -306,7 +436,7 @@ const rowSelection: TableRowSelection<User> = {
 
 ---
 
-## 9. 样式与移动端
+## 10. 样式与移动端
 
 - 组件内部 `import './list-table.css'`，无需额外引入样式文件
 - CSS 只包含滚动容器、自动高度、操作按钮排布，不依赖 SCSS / Tailwind
@@ -315,7 +445,7 @@ const rowSelection: TableRowSelection<User> = {
 
 ---
 
-## 10. 文件说明
+## 11. 文件说明
 
 | 文件 | 说明 |
 | --- | --- |
@@ -327,14 +457,17 @@ const rowSelection: TableRowSelection<User> = {
 ```tsx
 import ListTable, {
   type ExtendedColumnType,
+  type ListTableFilter,
+  type ListTableFilterType,
+  type ListTableParamsChange,
   type ListTableProps,
   type Operation,
-} from '@shared/compoents/list-table'
+} from '@shared/components/list-table'
 ```
 
 ---
 
-## 11. 在远程模块中使用
+## 12. 在远程模块中使用
 
 `modules/remote` 的 tsconfig 只包含 `shared/routePath.ts`，如需在远程应用使用本组件：
 
@@ -342,25 +475,26 @@ import ListTable, {
 
 ```json
 {
-  "include": ["src", "../../shared/routePath.ts", "../../shared/compoents/list-table"]
+  "include": ["src", "../../shared/routePath.ts", "../../shared/components/list-table"]
 }
 ```
 
 2. 远程模块里使用 `@root` 别名引用：
 
 ```tsx
-import ListTable from '@root/shared/compoents/list-table'
+import ListTable from '@root/shared/components/list-table'
 ```
 
 ---
 
-## 12. 常见问题
+## 13. 常见问题
 
 | 现象 | 处理 |
 | --- | --- |
 | 表格没有高度 / 不出现滚动条 | 确认父容器有确定高度（如 `height: 480` 或 `height: 100%`） |
 | 操作按钮不显示 | 检查 `operation` 是否为空、`visible` / `permission` 是否命中 |
-| 列排序 / 隐藏不生效 | 确认 `cacheId` 一致、列 `key` 与缓存数组中的值一致；缓存只在挂载时读取 |
+| 看不到列设置图标 | 确认传了 `cacheId` 且 `columns` 非空、鼠标在表格区域内悬停 |
+| 列排序 / 禁用不生效 | 确认 `cacheId` 一致、列 `key` 与缓存数组中的值一致；缓存只在挂载时读取 |
 | 表格高度计算偏小 / 偏大 | 检查 `rowHeight` 与实际行高是否一致，或表头是否有自定义高度 |
 | 虚拟滚动异常 | 给列设置明确 `width`，并确保 `scroll.x` / `scroll.y` 正常生效 |
-| 在远程应用引用失败 | 按第 11 节补充 tsconfig `include`，并使用 `@root/...` 路径 |
+| 在远程应用引用失败 | 按第 12 节补充 tsconfig `include`，并使用 `@root/...` 路径 |
