@@ -30,6 +30,59 @@
   height: 100%;
 }
 
+/* 点击 / 拖动选中统计：只有可选中的数值单元格禁用文字选择 */
+.list-table--selectable td[data-list-value] {
+  cursor: cell;
+  user-select: none;
+}
+
+td.list-table__cell--selected {
+  background-color: color-mix(
+    in srgb,
+    var(--color-primary, #1677ff) 16%,
+    transparent
+  ) !important;
+  box-shadow: inset 0 0 0 1px var(--color-primary, #1677ff);
+  color: var(--color-primary, #1677ff);
+}
+
+.list-table__summary {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border, #d9d9d9);
+  border-radius: 999px;
+  background: var(--color-surface, #fff);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  font-size: var(--text-xs, 12px);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.list-table__summary-item strong {
+  color: var(--color-primary, #1677ff);
+  font-weight: var(--weight-semibold, 600);
+}
+
+.list-table__summary-clear {
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary, #94a3b8);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.list-table__summary-clear:hover {
+  color: var(--color-text-secondary, #64748b);
+}
+
 /* 列设置：默认隐藏，鼠标悬停 / 聚焦 / 浮层打开时显示 */
 .list-table__settings {
   position: absolute;

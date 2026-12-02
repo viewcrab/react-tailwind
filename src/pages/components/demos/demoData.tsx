@@ -5,6 +5,7 @@ export interface OrderRow {
   orderNo: string
   status: 'wait' | 'done'
   type: 'purchase' | 'sale'
+  quantity: number
   amount: number
   createdAt: string
 }
@@ -16,6 +17,7 @@ export const initialRows: OrderRow[] = [
     status: 'wait',
     type: 'purchase',
     amount: 1280,
+    quantity: 10,
     createdAt: '2024-01-05',
   },
   {
@@ -24,6 +26,7 @@ export const initialRows: OrderRow[] = [
     status: 'done',
     type: 'sale',
     amount: 4600,
+    quantity: 5,
     createdAt: '2024-01-12',
   },
   {
@@ -32,6 +35,7 @@ export const initialRows: OrderRow[] = [
     status: 'wait',
     type: 'purchase',
     amount: 980,
+    quantity: 8,
     createdAt: '2024-01-18',
   },
   {
@@ -40,6 +44,7 @@ export const initialRows: OrderRow[] = [
     status: 'done',
     type: 'sale',
     amount: 3200,
+    quantity: 12,
     createdAt: '2024-01-25',
   },
   {
@@ -48,6 +53,7 @@ export const initialRows: OrderRow[] = [
     status: 'wait',
     type: 'purchase',
     amount: 5600,
+    quantity: 20,
     createdAt: '2024-02-03',
   },
 ]

@@ -193,9 +193,20 @@
   overflow: hidden;
 }
 
+/* 需要展示底部统计条 / 行数较多时使用更高的示例区域 */
+.component-demo__table--tall {
+  height: 340px;
+}
+
 .component-demo__params {
   max-height: 180px;
   font-size: var(--text-xs);
+}
+
+.component-demo__hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
 }
 
 @media (max-width: 900px) {

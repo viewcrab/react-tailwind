@@ -115,6 +115,8 @@ export default function ConfigTableBasicDemo() {
           }}
           operation={operation}
           operationWidth={120}
+          // 点击或拖动「金额」列等数值单元格可查看平均值 / 总计 / 最大值 / 最小值
+          selectionSummary
           onOperation={(id, row) => {
             if (id === 'delete') {
               setRows((prev) => prev.filter((item) => item.id !== row.id))

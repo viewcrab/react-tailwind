@@ -19,7 +19,13 @@ import {
 } from 'react'
 import type { Dayjs } from 'dayjs'
 import type { TableColumnsType } from 'antd'
-import type { HTMLAttributes, ReactNode, ThHTMLAttributes } from 'react'
+import type {
+  HTMLAttributes,
+  MouseEvent as ReactMouseEvent,
+  ReactNode,
+  TdHTMLAttributes,
+  ThHTMLAttributes,
+} from 'react'
 
 import './list-table.css'
 import type {
@@ -111,6 +117,77 @@ function sortColumns<T>(
     }
     return 0
   })
+}
+
+/** 选中数值单元格时的高亮 class */
+const SELECTED_CELL_CLASS = 'list-table__cell--selected'
+
+interface CellSummary {
+  count: number
+  sum: number
+  avg: number
+  max: number
+  min: number
+}
+
+/** 生成单元格唯一标识：行主键值|列 key */
+function toCellKey(rowKeyValue: unknown, columnKey: unknown): string {
+  return `${String(rowKeyValue)}|${String(columnKey)}`
+}
+
+/** 把单元格原始值转换成可统计的数字 */
+function toNumericValue(value: unknown): number | undefined {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : undefined
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : undefined
+  }
+  return undefined
+}
+
+/** 按 dataIndex（支持数组路径）读取行数据 */
+function readColumnValue(record: unknown, dataIndex: unknown): unknown {
+  if (typeof dataIndex === 'string' || typeof dataIndex === 'number') {
+    return record !== null && typeof record === 'object'
+      ? (record as Record<string, unknown>)[String(dataIndex)]
+      : undefined
+  }
+  if (Array.isArray(dataIndex)) {
+    let current: unknown = record
+    for (const key of dataIndex) {
+      if (current === null || typeof current !== 'object') {
+        return undefined
+      }
+      current = (current as Record<string, unknown>)[String(key)]
+    }
+    return current
+  }
+  return undefined
+}
+
+function computeCellSummary(values: number[]): CellSummary | null {
+  if (values.length === 0) {
+    return null
+  }
+  let sum = 0
+  let max = -Infinity
+  let min = Infinity
+  values.forEach((value) => {
+    sum += value
+    if (value > max) {
+      max = value
+    }
+    if (value < min) {
+      min = value
+    }
+  })
+  return { count: values.length, sum, avg: sum / values.length, max, min }
+}
+
+function formatSummaryValue(value: number): string {
+  return value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
 }
 
 const DEFAULT_ROW_HEIGHT = 39
@@ -453,8 +530,22 @@ export default function ListTable<T>({
   params,
   defaultParams,
   onParamsChange,
+  selectionSummary = false,
 }: ListTableProps<T>) {
   const [tableHeight, setTableHeight] = useState<number | undefined>(undefined)
+  // 已选单元格：`行主键值|列 key`
+  const [selectedCells, setSelectedCells] = useState<Set<string>>(
+    () => new Set(),
+  )
+  const draggingRef = useRef(false)
+  const dragMovedRef = useRef(false)
+  const dragAnchorRef = useRef<{
+    row: number
+    col: number
+    key: string
+  } | null>(null)
+  // 拖动结束后浏览器仍会派发 click，用于跳过这次点击
+  const suppressClickRef = useRef(false)
   const [innerParams, setInnerParams] = useState<Record<string, unknown>>(
     () => ({ ...(params ?? defaultParams) }),
   )
@@ -597,6 +688,257 @@ export default function ListTable<T>({
     [currentParams, handleFilterChange],
   )
 
+  /** 点击切换单元格选中态 */
+  const handleCellClick = useCallback((cellKey: string) => {
+    setSelectedCells((prev) => {
+      const next = new Set(prev)
+      if (next.has(cellKey)) {
+        next.delete(cellKey)
+      } else {
+        next.add(cellKey)
+      }
+      return next
+    })
+  }, [])
+
+  /** 给数值单元格添加统计数据，并支持点击选中 / 取消 */
+  const injectNumericCell = useCallback(
+    (column: ExtendedColumnType<T>): ExtendedColumnType<T> => {
+      const { dataIndex } = column
+      if (dataIndex === undefined || dataIndex === null) {
+        return column
+      }
+
+      return {
+        ...column,
+        onCell: (record) => {
+          const base = column.onCell?.(record) ?? {}
+          const value = toNumericValue(readColumnValue(record, dataIndex))
+          if (value === undefined) {
+            return base
+          }
+
+          const cellKey = toCellKey(
+            readColumnValue(record, rowKey),
+            column.key,
+          )
+          const selected = selectedCells.has(cellKey)
+          const className = [
+            base.className,
+            selected ? SELECTED_CELL_CLASS : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
+
+          const cellProps: TdHTMLAttributes<HTMLTableCellElement> & {
+            'data-list-value'?: string
+            'data-list-cell'?: string
+          } = {
+            ...base,
+            className: className || undefined,
+            'data-list-value': String(value),
+            'data-list-cell': cellKey,
+            onClick: (event) => {
+              base.onClick?.(event)
+              if (suppressClickRef.current) {
+                suppressClickRef.current = false
+                return
+              }
+              handleCellClick(cellKey)
+            },
+          }
+          return cellProps
+        },
+      }
+    },
+    [handleCellClick, rowKey, selectedCells],
+  )
+
+  const readCellPosition = (cell: HTMLTableCellElement) => {
+    const row = cell.parentElement
+    if (!(row instanceof HTMLTableRowElement)) {
+      return null
+    }
+    return { row: row.sectionRowIndex, col: cell.cellIndex }
+  }
+
+  /** 收集矩形范围内的数值单元格 key */
+  const collectCellKeys = (rect: {
+    rowStart: number
+    rowEnd: number
+    colStart: number
+    colEnd: number
+  }) => {
+    const keys: string[] = []
+    tableRef.current
+      ?.querySelectorAll<HTMLTableCellElement>('td[data-list-cell]')
+      .forEach((cell) => {
+        const row = cell.parentElement
+        if (!(row instanceof HTMLTableRowElement)) {
+          return
+        }
+        const inRange =
+          row.sectionRowIndex >= rect.rowStart &&
+          row.sectionRowIndex <= rect.rowEnd &&
+          cell.cellIndex >= rect.colStart &&
+          cell.cellIndex <= rect.colEnd
+        if (inRange && cell.dataset.listCell) {
+          keys.push(cell.dataset.listCell)
+        }
+      })
+    return keys
+  }
+
+  const handleCellMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!selectionSummary) {
+      return
+    }
+    suppressClickRef.current = false
+    const target = event.target
+    if (!(target instanceof Element)) {
+      return
+    }
+    const cell = target.closest('td')
+    if (!(cell instanceof HTMLTableCellElement) || !cell.dataset.listCell) {
+      return
+    }
+    const position = readCellPosition(cell)
+    if (!position) {
+      return
+    }
+
+    // 防止拖动时选中文字
+    event.preventDefault()
+    draggingRef.current = true
+    dragMovedRef.current = false
+    dragAnchorRef.current = {
+      row: position.row,
+      col: position.col,
+      key: cell.dataset.listCell,
+    }
+  }
+
+  const handleCellMouseOver = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!selectionSummary || !draggingRef.current) {
+      return
+    }
+    const anchor = dragAnchorRef.current
+    if (!anchor) {
+      return
+    }
+    const target = event.target
+    if (!(target instanceof Element)) {
+      return
+    }
+    const cell = target.closest('td')
+    if (!(cell instanceof HTMLTableCellElement)) {
+      return
+    }
+    const position = readCellPosition(cell)
+    if (!position) {
+      return
+    }
+    if (position.row === anchor.row && position.col === anchor.col) {
+      return
+    }
+
+    // 进入其它单元格才算拖动，避免与单击冲突
+    dragMovedRef.current = true
+    const keys = collectCellKeys({
+      rowStart: Math.min(anchor.row, position.row),
+      rowEnd: Math.max(anchor.row, position.row),
+      colStart: Math.min(anchor.col, position.col),
+      colEnd: Math.max(anchor.col, position.col),
+    })
+    setSelectedCells(new Set(keys))
+  }
+
+  // 松开鼠标结束拖动；拖动后的那次 click 需要忽略
+  useEffect(() => {
+    const handleMouseUp = () => {
+      if (!draggingRef.current) {
+        return
+      }
+      draggingRef.current = false
+      dragAnchorRef.current = null
+      if (dragMovedRef.current) {
+        dragMovedRef.current = false
+        suppressClickRef.current = true
+        // 拖动结束可能不派发 click，下一轮事件循环后恢复
+        window.setTimeout(() => {
+          suppressClickRef.current = false
+        }, 0)
+      }
+    }
+
+    window.addEventListener('mouseup', handleMouseUp)
+    return () => {
+      window.removeEventListener('mouseup', handleMouseUp)
+    }
+  }, [])
+
+  // 点击选中单元格 / 统计条以外的地方时，清空所有选中
+  useEffect(() => {
+    if (!selectionSummary || selectedCells.size === 0) {
+      return
+    }
+
+    const handleDocumentClick = (event: MouseEvent) => {
+      const target = event.target
+      if (!(target instanceof Element)) {
+        return
+      }
+      // 拖动结束产生的 click 不处理
+      if (suppressClickRef.current) {
+        return
+      }
+      // 统计提示区域内的点击保留选中
+      if (target.closest('.list-table__summary')) {
+        return
+      }
+      // 点击数值单元格由单元格自身处理选中 / 取消
+      if (target.closest('td[data-list-cell]')) {
+        return
+      }
+      setSelectedCells(new Set())
+    }
+
+    document.addEventListener('click', handleDocumentClick)
+    return () => {
+      document.removeEventListener('click', handleDocumentClick)
+    }
+  }, [selectionSummary, selectedCells.size])
+
+  /** 根据当前选中的单元格统计数值 */
+  const cellSummary = useMemo<CellSummary | null>(() => {
+    if (!selectionSummary || selectedCells.size === 0) {
+      return null
+    }
+
+    const values: number[] = []
+    dataSource.forEach((row) => {
+      const rowKeyValue = readColumnValue(row, rowKey)
+      columns.forEach((column) => {
+        if (column.dataIndex === undefined || column.dataIndex === null) {
+          return
+        }
+        if (!selectedCells.has(toCellKey(rowKeyValue, column.key))) {
+          return
+        }
+        const value = toNumericValue(readColumnValue(row, column.dataIndex))
+        if (value !== undefined) {
+          values.push(value)
+        }
+      })
+    })
+
+    return computeCellSummary(values)
+  }, [selectionSummary, selectedCells, dataSource, columns, rowKey])
+
+  const handleClearSummary = () => {
+    setSelectedCells(new Set())
+  }
+
   /** 所有可配置列的 key（当前 columns 顺序） */
   const columnKeys = useMemo(
     () => columns.map((column) => String(column.key)),
@@ -716,6 +1058,11 @@ export default function ListTable<T>({
     // 表头筛选控件
     next = next.map(injectFilterHeader)
 
+    // 数值单元格标记，供点击选中统计
+    if (selectionSummary) {
+      next = next.map(injectNumericCell)
+    }
+
     if (operation.length === 0) {
       return next
     }
@@ -786,6 +1133,8 @@ export default function ListTable<T>({
     operationWidth,
     permissions,
     injectFilterHeader,
+    injectNumericCell,
+    selectionSummary,
   ])
 
   const isScroll = useMemo(() => {
@@ -794,7 +1143,13 @@ export default function ListTable<T>({
   }, [dataSource.length, rowHeight, tableHeight])
 
   return (
-    <div className="list-table">
+    <div
+      className={`list-table${
+        selectionSummary ? ' list-table--selectable' : ''
+      }`}
+      onMouseDown={handleCellMouseDown}
+      onMouseOver={handleCellMouseOver}
+    >
       <div className="list-table__scroll" ref={tableRef}>
         <Table
           className={isScroll ? undefined : 'list-table--auto-height'}
@@ -845,6 +1200,36 @@ export default function ListTable<T>({
             <SettingIcon />
           </button>
         </Popover>
+      ) : null}
+
+      {cellSummary ? (
+        <div className="list-table__summary" role="status">
+          <span className="list-table__summary-item">
+            已选 <strong>{cellSummary.count}</strong> 项
+          </span>
+          <span className="list-table__summary-item">
+            平均值{' '}
+            <strong>{formatSummaryValue(cellSummary.avg)}</strong>
+          </span>
+          <span className="list-table__summary-item">
+            总计 <strong>{formatSummaryValue(cellSummary.sum)}</strong>
+          </span>
+          <span className="list-table__summary-item">
+            最大值 <strong>{formatSummaryValue(cellSummary.max)}</strong>
+          </span>
+          <span className="list-table__summary-item">
+            最小值 <strong>{formatSummaryValue(cellSummary.min)}</strong>
+          </span>
+          <button
+            type="button"
+            className="list-table__summary-clear"
+            aria-label="清除统计"
+            title="清除统计"
+            onClick={handleClearSummary}
+          >
+            ×
+          </button>
+        </div>
       ) : null}
     </div>
   )

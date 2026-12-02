@@ -7,6 +7,7 @@
 - 高度自适应：根据父容器高度计算表格滚动高度
 - 操作列：统一配置编辑 / 删除等操作，支持二次确认、禁用、显隐、权限过滤
 - 列设置：传入 `cacheId` 后，悬停右上角设置图标可拖拽排序、禁用列（可配置必显列）
+- 点击 / 拖动选中统计：开启 `selectionSummary` 后点击或拖动选择数值单元格，显示平均值 / 总计 / 最大值 / 最小值
 - 行选择、展开行、行事件、虚拟滚动：直接透传 antd Table 能力
 - 样式独立：组件内部引入 `list-table.css`，不依赖 SCSS 或 Tailwind 工具类
 
@@ -126,6 +127,7 @@ interface ListTableProps<T> {
 | `params` | - | 表头筛选参数（受控），见第 5 节 |
 | `defaultParams` | - | 非受控时的初始参数 |
 | `onParamsChange` | - | 筛选参数变化回调：`(params, detail)` |
+| `selectionSummary` | `false` | 点击选中数值单元格并统计，见第 9 节 |
 
 ---
 
@@ -406,7 +408,33 @@ onHeight={(rows, height, headerHeight) => {
 
 ---
 
-## 9. 行选择 / 展开 / 行事件 / 虚拟滚动
+## 9. 点击 / 拖动选中统计
+
+传入 `selectionSummary` 后，可以点击或拖动选择数值单元格，选中的单元格会有高亮和描边状态，表格底部显示统计条：
+
+- 已选数量
+- 平均值
+- 总计
+- 最大值
+- 最小值
+
+```tsx
+<ListTable columns={columns} dataSource={users} selectionSummary />
+```
+
+说明：
+
+- 只有 `dataIndex` 读取到的值能转成数字（数字或数字字符串）的单元格才会参与选择与统计
+- 单击：逐个累加选中，再次点击同一单元格取消选中
+- 拖动：从起始数值单元格拖到结束单元格，框选矩形范围内的数值单元格（会替换原有选区）
+- 点击数值单元格和统计条以外的区域（表格空白、其它单元格、页面其它位置）会清空所有选中
+- 只有可参与统计的数值单元格会出现选中样式并禁用文字选择，其它单元格保持正常的文字选中行为
+- 点击统计条末尾的 × 清空所有选中项与统计结果
+- 未开启 `selectionSummary` 时不会添加任何标记，也不影响原有交互
+
+---
+
+## 10. 行选择 / 展开 / 行事件 / 虚拟滚动
 
 直接透传 antd Table 属性：
 
@@ -436,7 +464,7 @@ const rowSelection: TableRowSelection<User> = {
 
 ---
 
-## 10. 样式与移动端
+## 11. 样式与移动端
 
 - 组件内部 `import './list-table.css'`，无需额外引入样式文件
 - CSS 只包含滚动容器、自动高度、操作按钮排布，不依赖 SCSS / Tailwind
@@ -445,7 +473,7 @@ const rowSelection: TableRowSelection<User> = {
 
 ---
 
-## 11. 文件说明
+## 12. 文件说明
 
 | 文件 | 说明 |
 | --- | --- |
@@ -467,7 +495,7 @@ import ListTable, {
 
 ---
 
-## 12. 在远程模块中使用
+## 13. 在远程模块中使用
 
 `modules/remote` 的 tsconfig 只包含 `shared/routePath.ts`，如需在远程应用使用本组件：
 
@@ -487,7 +515,7 @@ import ListTable from '@root/shared/components/list-table'
 
 ---
 
-## 13. 常见问题
+## 14. 常见问题
 
 | 现象 | 处理 |
 | --- | --- |
@@ -497,4 +525,4 @@ import ListTable from '@root/shared/components/list-table'
 | 列排序 / 禁用不生效 | 确认 `cacheId` 一致、列 `key` 与缓存数组中的值一致；缓存只在挂载时读取 |
 | 表格高度计算偏小 / 偏大 | 检查 `rowHeight` 与实际行高是否一致，或表头是否有自定义高度 |
 | 虚拟滚动异常 | 给列设置明确 `width`，并确保 `scroll.x` / `scroll.y` 正常生效 |
-| 在远程应用引用失败 | 按第 12 节补充 tsconfig `include`，并使用 `@root/...` 路径 |
+| 在远程应用引用失败 | 按第 13 节补充 tsconfig `include`，并使用 `@root/...` 路径 |

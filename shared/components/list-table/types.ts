@@ -140,4 +140,9 @@ export interface ListTableProps<T> {
     params: Record<string, unknown>,
     detail: ListTableParamsChange,
   ) => void
+  /**
+   * 开启点击 / 拖动选中统计：点击或拖动数值单元格选中，
+   * 松开后显示已选数量、平均值、总计、最大值、最小值。
+   */
+  selectionSummary?: boolean
 }

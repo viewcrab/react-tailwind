@@ -2,9 +2,11 @@ import type { ReactNode } from 'react'
 
 import ConfigTableBasicDemo from './demos/ConfigTableBasicDemo'
 import ConfigTableDateRangeDemo from './demos/ConfigTableDateRangeDemo'
+import ConfigTableSelectionDemo from './demos/ConfigTableSelectionDemo'
 // 直接读取示例源码，「查看代码」展示的就是示例的真实实现
 import basicDemoSource from './demos/ConfigTableBasicDemo.tsx?raw'
 import dateRangeDemoSource from './demos/ConfigTableDateRangeDemo.tsx?raw'
+import selectionDemoSource from './demos/ConfigTableSelectionDemo.tsx?raw'
 
 /** 属性表格的一行 */
 export interface DocPropRow {
@@ -69,6 +71,7 @@ export const configTableDoc: ComponentDoc = {
     '操作列：二次确认、禁用、显隐、权限码过滤',
     '列设置：悬停右上角设置图标，可拖拽排序、禁用列；需传 cacheId 才可配置',
     '列可配置 cannotHide 设为必显列，禁用列时至少保留一列，缓存自动合并新增列',
+    '点击 / 拖动选中统计：开启 selectionSummary 后点击或拖动选择数值单元格，显示平均值、总计、最大值、最小值',
     '高度自适应、行选择、展开行、虚拟滚动',
   ],
   importCode: `import ListTable from '@shared/components/list-table'
@@ -112,6 +115,13 @@ import type {
           name: 'onParamsChange',
           type: '(params, detail) => void',
           description: '筛选参数变化回调，返回完整参数与本次变化详情',
+        },
+        {
+          name: 'selectionSummary',
+          type: 'boolean',
+          defaultValue: 'false',
+          description:
+            '开启点击 / 拖动选中统计：点击或拖动数值单元格选中后显示已选数量、平均值、总计、最大值、最小值',
         },
         {
           name: 'operation',
@@ -344,7 +354,7 @@ import type {
       key: 'basic',
       title: '基础用法：表头筛选 + 操作列 + 列设置',
       description:
-        '列上配置 filter 后，表头会自动出现筛选控件；输入或选择会写入 params，示例中直接在前端按 params 过滤数据。鼠标移到表格右上角可打开列设置：拖拽排序、关闭开关禁用列；示例中「单号」配置了 cannotHide，是必显列。',
+        '列上配置 filter 后，表头会自动出现筛选控件；输入或选择会写入 params，示例中直接在前端按 params 过滤数据。鼠标移到表格右上角可打开列设置；示例中「单号」配置了 cannotHide，是必显列。开启 selectionSummary 后，点击或拖动「金额」列的数值单元格即可选中（选中单元格有高亮描边），底部实时显示平均值、总计、最大值、最小值。',
       file: 'src/pages/components/demos/ConfigTableBasicDemo.tsx',
       code: basicDemoSource,
       demo: <ConfigTableBasicDemo />,
@@ -357,6 +367,15 @@ import type {
       file: 'src/pages/components/demos/ConfigTableDateRangeDemo.tsx',
       code: dateRangeDemoSource,
       demo: <ConfigTableDateRangeDemo />,
+    },
+    {
+      key: 'selection-summary',
+      title: '点击 / 拖动选中统计：selectionSummary',
+      description:
+        '开启 selectionSummary 后，点击或拖动数值单元格即可选中，支持跨列多选；选中的单元格会显示高亮描边，底部实时统计已选数量、平均值、总计、最大值、最小值。点击数值单元格和统计条以外的区域会清空所有选中。示例中的「数量」和「金额」两列都可以参与统计。',
+      file: 'src/pages/components/demos/ConfigTableSelectionDemo.tsx',
+      code: selectionDemoSource,
+      demo: <ConfigTableSelectionDemo />,
     },
   ],
 }

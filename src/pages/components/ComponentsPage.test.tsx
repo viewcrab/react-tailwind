@@ -18,10 +18,13 @@ describe('ComponentsPage smoke', () => {
 
     await user.click(screen.getByRole('tab', { name: /使用实例/ }))
     expect(screen.getByText(/基础用法/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/点击 \/ 拖动选中统计：selectionSummary/),
+    ).toBeInTheDocument()
 
     // 示例代码默认折叠，点击「查看代码」后展开
     const codeToggles = screen.getAllByText('查看代码')
-    expect(codeToggles).toHaveLength(2)
+    expect(codeToggles).toHaveLength(3)
     expect(document.querySelector('.components-page__code pre')).toBeNull()
 
     await user.click(codeToggles[0])

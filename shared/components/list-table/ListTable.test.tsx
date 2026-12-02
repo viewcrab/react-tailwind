@@ -9,6 +9,7 @@ interface Row {
   id: number
   name: string
   status: string
+  amount?: number
 }
 
 const columns: ExtendedColumnType<Row>[] = [
@@ -295,5 +296,130 @@ describe('ListTable 列设置', () => {
 
     // status 在缓存里被禁用；createdAt 不在旧缓存中，默认显示并排在末尾
     expect(headerTexts()).toEqual(['名称', '创建时间'])
+  })
+})
+
+describe('ListTable 点击选中统计', () => {
+  const summaryColumns: ExtendedColumnType<Row>[] = [
+    { title: '名称', dataIndex: 'name', key: 'name' },
+    { title: '金额', dataIndex: 'amount', key: 'amount' },
+  ]
+
+  const summaryRows: Row[] = [
+    { id: 1, name: 'A', status: '', amount: 10 },
+    { id: 2, name: 'B', status: '', amount: 20 },
+    { id: 3, name: 'C', status: '', amount: 30 },
+  ]
+
+  it('点击数值单元格切换选中状态并展示统计结果', () => {
+    const { container } = render(
+      <ListTable<Row>
+        columns={summaryColumns}
+        dataSource={summaryRows}
+        selectionSummary
+      />,
+    )
+
+    const cells = container.querySelectorAll<HTMLTableCellElement>(
+      'td[data-list-value]',
+    )
+    expect(cells).toHaveLength(3)
+
+    fireEvent.click(cells[0]!)
+    fireEvent.click(cells[1]!)
+    fireEvent.click(cells[2]!)
+
+    let summary = document.querySelector('.list-table__summary')
+    expect(summary).toHaveTextContent(/已选\s*3\s*项/)
+    expect(summary).toHaveTextContent(/平均值\s*20/)
+    expect(summary).toHaveTextContent(/总计\s*60/)
+    expect(summary).toHaveTextContent(/最大值\s*30/)
+    expect(summary).toHaveTextContent(/最小值\s*10/)
+    expect(cells[0]).toHaveClass('list-table__cell--selected')
+
+    // 再次点击取消选中
+    fireEvent.click(cells[1]!)
+    summary = document.querySelector('.list-table__summary')
+    expect(summary).toHaveTextContent(/已选\s*2\s*项/)
+    expect(summary).toHaveTextContent(/总计\s*40/)
+    expect(cells[1]).not.toHaveClass('list-table__cell--selected')
+
+    // 清除统计
+    fireEvent.click(screen.getByLabelText('清除统计'))
+    expect(document.querySelector('.list-table__summary')).toBeNull()
+    expect(cells[0]).not.toHaveClass('list-table__cell--selected')
+  })
+
+  it('拖动框选数值单元格后展示统计结果', () => {
+    const { container } = render(
+      <ListTable<Row>
+        columns={summaryColumns}
+        dataSource={summaryRows}
+        selectionSummary
+      />,
+    )
+
+    const cells = container.querySelectorAll<HTMLTableCellElement>(
+      'td[data-list-value]',
+    )
+    expect(cells).toHaveLength(3)
+
+    fireEvent.mouseDown(cells[0]!)
+    fireEvent.mouseOver(cells[2]!)
+    fireEvent.mouseUp(window)
+
+    const summary = document.querySelector('.list-table__summary')
+    expect(summary).toHaveTextContent(/已选\s*3\s*项/)
+    expect(summary).toHaveTextContent(/平均值\s*20/)
+    expect(summary).toHaveTextContent(/总计\s*60/)
+    expect(summary).toHaveTextContent(/最大值\s*30/)
+    expect(summary).toHaveTextContent(/最小值\s*10/)
+    expect(cells[0]).toHaveClass('list-table__cell--selected')
+    expect(cells[2]).toHaveClass('list-table__cell--selected')
+  })
+
+  it('点击选中单元格 / 统计条以外区域会清空选择', () => {
+    const { container } = render(
+      <ListTable<Row>
+        columns={summaryColumns}
+        dataSource={summaryRows}
+        selectionSummary
+      />,
+    )
+
+    const cells = container.querySelectorAll<HTMLTableCellElement>(
+      'td[data-list-value]',
+    )
+
+    // 选中一个单元格后，点击统计条保留选择
+    fireEvent.click(cells[0]!)
+    expect(document.querySelector('.list-table__summary')).not.toBeNull()
+    fireEvent.click(document.querySelector('.list-table__summary')!)
+    expect(document.querySelector('.list-table__summary')).not.toBeNull()
+
+    // 点击非数值单元格（名称列）清空选择
+    fireEvent.click(screen.getByText('A'))
+    expect(document.querySelector('.list-table__summary')).toBeNull()
+    expect(cells[0]).not.toHaveClass('list-table__cell--selected')
+
+    // 再次选中后点击页面空白处清空选择
+    fireEvent.click(cells[1]!)
+    expect(document.querySelector('.list-table__summary')).not.toBeNull()
+    fireEvent.click(document.body)
+    expect(document.querySelector('.list-table__summary')).toBeNull()
+    expect(cells[1]).not.toHaveClass('list-table__cell--selected')
+  })
+
+  it('未开启 selectionSummary 时不标记数值单元格', () => {
+    const { container } = render(
+      <ListTable<Row>
+        columns={summaryColumns}
+        dataSource={summaryRows}
+      />,
+    )
+
+    expect(
+      container.querySelectorAll('td[data-list-value]'),
+    ).toHaveLength(0)
   })
 })
