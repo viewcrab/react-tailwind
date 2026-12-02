@@ -528,12 +528,15 @@ export default function ListTable<T>({
   rowSelection,
   rowKey = 'id',
   virtual = false,
+  selectable = false,
   permissions = [],
   params,
   defaultParams,
   onParamsChange,
   selectionSummary = false,
 }: ListTableProps<T>) {
+  // 兼容旧属性 selectionSummary，同时支持新的 selectable 开关
+  const enableSelection = selectionSummary || selectable
   const [tableHeight, setTableHeight] = useState<number | undefined>(undefined)
   // 已选单元格：`行主键值|列 key`
   const [selectedCells, setSelectedCells] = useState<Set<string>>(
@@ -709,7 +712,12 @@ export default function ListTable<T>({
   const injectNumericCell = useCallback(
     (column: ExtendedColumnType<T>): ExtendedColumnType<T> => {
       const { dataIndex } = column
-      if (dataIndex === undefined || dataIndex === null) {
+      // 列配置 selectable: false 时退出选中统计
+      if (
+        dataIndex === undefined ||
+        dataIndex === null ||
+        column.selectable === false
+      ) {
         return column
       }
 
@@ -807,7 +815,7 @@ export default function ListTable<T>({
 
   /** 双击任意单元格：选中单元格文字；数值单元格同时切换为普通可选 */
   const handleCellDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (!selectionSummary) {
+    if (!enableSelection) {
       return
     }
     const target = event.target
@@ -851,7 +859,7 @@ export default function ListTable<T>({
   }
 
   const handleCellMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (!selectionSummary) {
+    if (!enableSelection) {
       return
     }
     suppressClickRef.current = false
@@ -886,7 +894,7 @@ export default function ListTable<T>({
   }
 
   const handleCellMouseOver = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (!selectionSummary || !draggingRef.current) {
+    if (!enableSelection || !draggingRef.current) {
       return
     }
     const anchor = dragAnchorRef.current
@@ -947,7 +955,7 @@ export default function ListTable<T>({
   // 点击选中单元格 / 统计条以外的地方时，清空所有选中
   useEffect(() => {
     if (
-      !selectionSummary ||
+      !enableSelection ||
       (selectedCells.size === 0 && normalCellKey === null)
     ) {
       return
@@ -978,11 +986,11 @@ export default function ListTable<T>({
     return () => {
       document.removeEventListener('click', handleDocumentClick)
     }
-  }, [selectionSummary, selectedCells.size, normalCellKey])
+  }, [enableSelection, selectedCells.size, normalCellKey])
 
   /** 根据当前选中的单元格统计数值 */
   const cellSummary = useMemo<CellSummary | null>(() => {
-    if (!selectionSummary || selectedCells.size === 0) {
+    if (!enableSelection || selectedCells.size === 0) {
       return null
     }
 
@@ -990,7 +998,11 @@ export default function ListTable<T>({
     dataSource.forEach((row) => {
       const rowKeyValue = readColumnValue(row, rowKey)
       columns.forEach((column) => {
-        if (column.dataIndex === undefined || column.dataIndex === null) {
+        if (
+          column.dataIndex === undefined ||
+          column.dataIndex === null ||
+          column.selectable === false
+        ) {
           return
         }
         if (!selectedCells.has(toCellKey(rowKeyValue, column.key))) {
@@ -1004,7 +1016,7 @@ export default function ListTable<T>({
     })
 
     return computeCellSummary(values)
-  }, [selectionSummary, selectedCells, dataSource, columns, rowKey])
+  }, [enableSelection, selectedCells, dataSource, columns, rowKey])
 
   const handleClearSummary = () => {
     setNormalCellKey(null)
@@ -1116,7 +1128,8 @@ export default function ListTable<T>({
     writeCachedKeys(`${cacheId}hide`, [])
   }
 
-  const calcColumns = useMemo(() => {
+  /** 实际展示的数据列（已应用排序 / 禁用 / 表头筛选，不含操作列） */
+  const dataColumns = useMemo(() => {
     let next: ExtendedColumnType<T>[] = [...columns]
 
     // 应用本地保存的列排序
@@ -1131,7 +1144,7 @@ export default function ListTable<T>({
     next = next.map(injectFilterHeader)
 
     // 数值单元格标记，供点击选中统计
-    if (selectionSummary) {
+    if (enableSelection) {
       next = next.map(injectNumericCell)
     }
 
@@ -1206,7 +1219,7 @@ export default function ListTable<T>({
     permissions,
     injectFilterHeader,
     injectNumericCell,
-    selectionSummary,
+    enableSelection,
   ])
 
   const isScroll = useMemo(() => {
@@ -1217,7 +1230,7 @@ export default function ListTable<T>({
   return (
     <div
       className={`list-table${
-        selectionSummary ? ' list-table--selectable' : ''
+        enableSelection ? ' list-table--selectable' : ''
       }`}
       onMouseDown={handleCellMouseDown}
       onMouseOver={handleCellMouseOver}
@@ -1226,7 +1239,7 @@ export default function ListTable<T>({
       <div className="list-table__scroll" ref={tableRef}>
         <Table
           className={isScroll ? undefined : 'list-table--auto-height'}
-          columns={calcColumns as TableColumnsType<T>}
+          columns={dataColumns as TableColumnsType<T>}
           components={TABLE_COMPONENTS}
           pagination={false}
           size="small"

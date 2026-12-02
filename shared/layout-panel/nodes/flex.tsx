@@ -24,7 +24,7 @@ import {
   toOptionalNumber,
   toOptionalString,
 } from '../normalize'
-import { formatSizeCss, isSizeUnit } from '../size'
+import { formatSize, formatSizeCss, isSizeUnit } from '../size'
 import {
   ALIGN_OPTIONS,
   DIRECTION_OPTIONS,
@@ -80,6 +80,7 @@ function FlexSettings({
     text,
     textColor,
     fontSize,
+    fontSizeUnit,
     width,
     widthUnit,
     height,
@@ -282,16 +283,15 @@ function FlexSettings({
         />
       </Field>
 
-      <Field title="字号（px）">
-        <InputNumber
-          min={8}
-          max={96}
-          step={1}
-          value={fontSize ?? null}
+      <Field title="字号">
+        <SizeInput
+          value={fontSize}
+          unit={fontSizeUnit}
           placeholder="默认"
-          style={{ width: '100%' }}
-          onChange={(value) => {
-            onChange({ fontSize: toOptionalNumber(value) })
+          max={200}
+          step={1}
+          onChange={(next, unit) => {
+            onChange({ fontSize: next, fontSizeUnit: unit })
           }}
         />
       </Field>
@@ -357,7 +357,7 @@ export const flexDefinition: LayoutNodeDefinition<FlexProps> = {
     return style
   },
   render: ({ node, children, preview, scope }) => {
-    const { text, textColor, fontSize } = node.props
+    const { text, textColor, fontSize, fontSizeUnit } = node.props
     const resolvedText = typeof text === 'string' ? interpolate(text, scope) : ''
     const hasText = resolvedText.length > 0
 
@@ -366,7 +366,10 @@ export const flexDefinition: LayoutNodeDefinition<FlexProps> = {
         {hasText ? (
           <span
             className="lnp-node__text"
-            style={{ color: textColor, fontSize }}
+            style={{
+              color: textColor,
+              fontSize: formatSize(fontSize, fontSizeUnit),
+            }}
           >
             {resolvedText}
           </span>
@@ -392,6 +395,7 @@ export const flexDefinition: LayoutNodeDefinition<FlexProps> = {
     text: toOptionalString(raw.text),
     textColor: toOptionalString(raw.textColor),
     fontSize: toOptionalNumber(raw.fontSize),
+    fontSizeUnit: isSizeUnit(raw.fontSizeUnit) ? raw.fontSizeUnit : undefined,
     width: toOptionalNumber(raw.width),
     widthUnit: isSizeUnit(raw.widthUnit) ? raw.widthUnit : undefined,
     height: toOptionalNumber(raw.height),

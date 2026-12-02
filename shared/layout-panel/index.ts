@@ -95,6 +95,7 @@ export type {
   ListTableColumn,
   ListTableNodeProps,
   ListTableOperation,
+  ListTableSelectionType,
   OverflowValue,
   ResizeMode,
   RootProps,

@@ -7,7 +7,11 @@
 - 高度自适应：根据父容器高度计算表格滚动高度
 - 操作列：统一配置编辑 / 删除等操作，支持二次确认、禁用、显隐、权限过滤
 - 列设置：传入 `cacheId` 后，悬停右上角设置图标可拖拽排序、禁用列（可配置必显列）
+<<<<<<< HEAD
 - 点击 / 拖动选中统计：开启 `selectionSummary` 后点击或拖动选择数值单元格，显示平均值 / 总计 / 最大值 / 最小值
+=======
+- 鼠标框选：开启 `selectable` 后按住鼠标拖动即可框选单元格区域，实时显示合计 / 最大值 / 最小值
+>>>>>>> c02a1d3e9bc1e6e8e8d111964912ae05d01553a0
 - 行选择、展开行、行事件、虚拟滚动：直接透传 antd Table 能力
 - 样式独立：组件内部引入 `list-table.css`，不依赖 SCSS 或 Tailwind 工具类
 
@@ -101,6 +105,7 @@ interface ListTableProps<T> {
   rowSelection?: TableRowSelection<T>
   rowKey?: string
   virtual?: boolean
+  selectable?: boolean
   permissions?: string[]
   params?: Record<string, unknown>
   defaultParams?: Record<string, unknown>
@@ -124,16 +129,16 @@ interface ListTableProps<T> {
 | `rowSelection` | - | antd `TableRowSelection<T>` |
 | `onRow` | - | 行点击 / 行事件回调 |
 | `virtual` | `false` | 是否启用 antd 虚拟滚动 |
+| `selectable` | `false` | 是否开启 Excel 式鼠标框选与统计浮层，见第 10 节；`selectionSummary` 为兼容别名，任一为 `true` 即开启 |
 | `params` | - | 表头筛选参数（受控），见第 5 节 |
 | `defaultParams` | - | 非受控时的初始参数 |
 | `onParamsChange` | - | 筛选参数变化回调：`(params, detail)` |
-| `selectionSummary` | `false` | 点击选中数值单元格并统计，见第 9 节 |
 
 ---
 
 ## 3. 列定义
 
-`ExtendedColumnType<T>` 在 antd `TableColumnType<T>` 基础上 **要求 `key` 必填**，并扩展了 `filter` 与 `cannotHide`：
+`ExtendedColumnType<T>` 在 antd `TableColumnType<T>` 基础上 **要求 `key` 必填**，并扩展了 `filter`、`cannotHide` 与 `selectable`：
 
 ```ts
 import type { TableColumnType } from 'antd'
@@ -145,6 +150,8 @@ export type ExtendedColumnType<T> = Omit<TableColumnType<T>, 'key'> & {
   filter?: ListTableFilter
   /** 必显列：列设置里不能被禁用 */
   cannotHide?: boolean
+  /** 不参与鼠标框选与统计（表格开启 selectable 后可用） */
+  selectable?: boolean
 }
 ```
 
@@ -410,7 +417,7 @@ onHeight={(rows, height, headerHeight) => {
 
 ## 9. 点击 / 拖动选中统计
 
-传入 `selectionSummary` 后，可以点击或拖动选择数值单元格，选中的单元格会有高亮和描边状态，表格底部显示统计条：
+传入 `selectionSummary` 或 `selectable` 后，可以点击或拖动选择数值单元格，选中的单元格会有高亮和描边状态，表格底部显示统计条：
 
 - 已选数量
 - 平均值
@@ -419,7 +426,7 @@ onHeight={(rows, height, headerHeight) => {
 - 最小值
 
 ```tsx
-<ListTable columns={columns} dataSource={users} selectionSummary />
+<ListTable columns={columns} dataSource={users} selectable />
 ```
 
 说明：
@@ -428,10 +435,11 @@ onHeight={(rows, height, headerHeight) => {
 - 单击：逐个累加选中，再次点击同一单元格取消选中
 - 拖动：从起始数值单元格拖到结束单元格，框选矩形范围内的数值单元格（会替换原有选区）
 - 点击数值单元格和统计条以外的区域（表格空白、其它单元格、页面其它位置）会清空所有选中
+- 列上可配置 `selectable: false`，该列不参与点击 / 拖动选中与统计
 - 只有可参与统计的数值单元格会出现选中样式并禁用文字选择，其它单元格保持正常的文字选中行为
 - 双击任意单元格都会选中该单元格文字（不显示焦点描边，仅文字选中效果）；双击数值单元格还会切换为普通文本可选状态，再点击其它可选单元格即恢复统计选中
 - 点击统计条末尾的 × 清空所有选中项与统计结果
-- 未开启 `selectionSummary` 时不会添加任何标记，也不影响原有交互
+- 未开启 `selectionSummary` / `selectable` 时不会添加任何标记，也不影响原有交互
 
 ---
 
@@ -465,6 +473,49 @@ const rowSelection: TableRowSelection<User> = {
 
 ---
 
+<<<<<<< HEAD
+=======
+## 10. 鼠标框选（拖拽选中 + 合计 / 最大 / 最小）
+
+传入 `selectable` 即可开启 Excel 式鼠标框选：在任意数据单元格上**按住鼠标拖动**，选中一个矩形区域，右下角浮层实时显示选中区域的**单元格数、合计、最大值、最小值**。
+
+```tsx
+interface Stock {
+  id: number
+  name: string
+  price: number
+  qty: number
+  remark: string
+}
+
+const columns: ExtendedColumnType<Stock>[] = [
+  { title: '名称', dataIndex: 'name', key: 'name' },
+  { title: '单价', dataIndex: 'price', key: 'price' },
+  { title: '数量', dataIndex: 'qty', key: 'qty' },
+  // 备注列不参与框选和统计
+  { title: '备注', dataIndex: 'remark', key: 'remark', selectable: false },
+]
+
+<ListTable<Stock>
+  columns={columns}
+  dataSource={stocks}
+  rowKey="id"
+  selectable // 开启鼠标框选
+/>
+```
+
+说明：
+
+- **拖拽选中**：在单元格上按住鼠标开始，拖动经过的行列会扩展成矩形选区，松开鼠标结束；选中的单元格带主色描边高亮
+- **统计取值**：按单元格 `dataIndex` 的**原始值**（不是 render 结果）；`number` 与数字字符串（如 `'1,234.5'`、`'85%'`）都会参与统计；非数字值只计入单元格数，不参与合计 / 最大 / 最小
+- **无数字时**：选区里没有数字值会提示「选区无数字值」
+- **清除选区**：点击浮层「清除」按钮，或在表格外按下鼠标
+- **单列排除**：`selectable: false` 的列不能被拖拽选中，也不计入统计；操作列默认不参与
+- 框选状态只用于展示统计，与 `rowSelection`（行勾选）互相独立、互不干扰
+
+---
+
+>>>>>>> c02a1d3e9bc1e6e8e8d111964912ae05d01553a0
 ## 11. 样式与移动端
 
 - 组件内部 `import './list-table.css'`，无需额外引入样式文件

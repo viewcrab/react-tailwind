@@ -66,6 +66,11 @@ export type ExtendedColumnType<T> = Omit<TableColumnType<T>, 'key'> & {
   filter?: ListTableFilter
   /** 该列不能被禁用隐藏，始终显示；列设置里开关不可操作 */
   cannotHide?: boolean
+  /**
+   * 是否参与鼠标拖拽框选（表格开启 `selectable` 后生效）。
+   * 设为 `false` 时该列不能被拖拽选中，也不计入统计。
+   */
+  selectable?: boolean
 }
 
 export interface ConfirmDo {
@@ -129,6 +134,13 @@ export interface ListTableProps<T> {
   rowKey?: string
   /** 是否启用虚拟滚动 */
   virtual?: boolean
+  /**
+   * 是否开启 Excel 式鼠标框选：
+   * 按住鼠标在单元格上拖动即可选中矩形区域，
+   * 右下角浮层实时显示选中区域的合计 / 最大值 / 最小值。
+   * 单列可通过列配置 `selectable: false` 退出参与。
+   */
+  selectable?: boolean
   /** 当前用户的权限码，用于过滤 operation.permission */
   permissions?: string[]
   /** 表头筛选绑定的参数对象（受控）；不传组件内部维护 */

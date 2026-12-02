@@ -4,6 +4,8 @@ import {
   buildListTableRowScope,
   listTableDefinition,
   parseListTableRows,
+  parseListTableSelection,
+  serializeListTableSelection,
 } from './listTable'
 
 describe('parseListTableRows', () => {
@@ -49,6 +51,22 @@ describe('buildListTableRowScope', () => {
   })
 })
 
+describe('行选择值序列化', () => {
+  it('多选使用英文逗号拼接', () => {
+    expect(serializeListTableSelection(['1', '2'], 'checkbox')).toBe('1,2')
+  })
+
+  it('单选只保留第一个值', () => {
+    expect(serializeListTableSelection(['1', '2'], 'radio')).toBe('1')
+    expect(serializeListTableSelection([], 'radio')).toBe('')
+  })
+
+  it('解析参数值时去除空白', () => {
+    expect(parseListTableSelection(' 1, 2 ,, 3 ')).toEqual(['1', '2', '3'])
+    expect(parseListTableSelection(undefined)).toEqual([])
+  })
+})
+
 describe('listTableDefinition.normalizeProps', () => {
   it('校正列与操作配置', () => {
     const props = listTableDefinition.normalizeProps!({
@@ -71,6 +89,8 @@ describe('listTableDefinition.normalizeProps', () => {
         { id: 'bad-color', text: '其它', color: 'unknown' },
       ],
       operationWidth: '90',
+      selectionType: 'checkbox',
+      selectionBinding: 'selectedIds',
       rowKey: 'id',
       height: '320',
     })
@@ -97,6 +117,8 @@ describe('listTableDefinition.normalizeProps', () => {
       apis: undefined,
     })
     expect(props.operationWidth).toBe(90)
+    expect(props.selectionType).toBe('checkbox')
+    expect(props.selectionBinding).toBe('selectedIds')
     expect(props.rowKey).toBe('id')
     expect(props.height).toBe(320)
   })

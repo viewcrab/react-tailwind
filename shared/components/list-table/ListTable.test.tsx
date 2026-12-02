@@ -311,6 +311,30 @@ describe('ListTable 点击选中统计', () => {
     { id: 3, name: 'C', status: '', amount: 30 },
   ]
 
+  it('selectable 开关可用，列配置 selectable: false 不参与选中', () => {
+    const { container } = render(
+      <ListTable<Row>
+        columns={[
+          { title: '编号', dataIndex: 'id', key: 'id', selectable: false },
+          { title: '金额', dataIndex: 'amount', key: 'amount' },
+        ]}
+        dataSource={summaryRows}
+        selectable
+      />,
+    )
+
+    // 只有金额列被标记，编号列 selectable: false 不参与
+    expect(container.querySelectorAll('td[data-list-value]')).toHaveLength(3)
+
+    const cells = container.querySelectorAll<HTMLTableCellElement>(
+      'td[data-list-value]',
+    )
+    fireEvent.click(cells[0]!)
+    expect(document.querySelector('.list-table__summary')).toHaveTextContent(
+      /已选\s*1\s*项/,
+    )
+  })
+
   it('点击数值单元格切换选中状态并展示统计结果', () => {
     const { container } = render(
       <ListTable<Row>
