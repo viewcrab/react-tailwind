@@ -121,6 +121,8 @@ function sortColumns<T>(
 
 /** 选中数值单元格时的高亮 class */
 const SELECTED_CELL_CLASS = 'list-table__cell--selected'
+/** 双击后切换成普通文本可选状态的 class */
+const NORMAL_CELL_CLASS = 'list-table__cell--normal'
 
 interface CellSummary {
   count: number
@@ -537,6 +539,8 @@ export default function ListTable<T>({
   const [selectedCells, setSelectedCells] = useState<Set<string>>(
     () => new Set(),
   )
+  // 双击后切换为普通文本可选的单元格
+  const [normalCellKey, setNormalCellKey] = useState<string | null>(null)
   const draggingRef = useRef(false)
   const dragMovedRef = useRef(false)
   const dragAnchorRef = useRef<{
@@ -722,10 +726,12 @@ export default function ListTable<T>({
             readColumnValue(record, rowKey),
             column.key,
           )
-          const selected = selectedCells.has(cellKey)
+          const isNormal = normalCellKey === cellKey
+          const selected = !isNormal && selectedCells.has(cellKey)
           const className = [
             base.className,
             selected ? SELECTED_CELL_CLASS : '',
+            isNormal ? NORMAL_CELL_CLASS : '',
           ]
             .filter(Boolean)
             .join(' ')
@@ -736,6 +742,8 @@ export default function ListTable<T>({
           } = {
             ...base,
             className: className || undefined,
+            // 让单元格可以接收焦点（含双击后的文本聚焦）
+            tabIndex: -1,
             'data-list-value': String(value),
             'data-list-cell': cellKey,
             onClick: (event) => {
@@ -744,14 +752,22 @@ export default function ListTable<T>({
                 suppressClickRef.current = false
                 return
               }
+              // 普通可选状态的单元格：保持文字选择，不参与统计选中
+              if (cellKey === normalCellKey) {
+                return
+              }
+              setNormalCellKey(null)
               handleCellClick(cellKey)
+            },
+            onDoubleClick: (event) => {
+              base.onDoubleClick?.(event)
             },
           }
           return cellProps
         },
       }
     },
-    [handleCellClick, rowKey, selectedCells],
+    [handleCellClick, normalCellKey, rowKey, selectedCells],
   )
 
   const readCellPosition = (cell: HTMLTableCellElement) => {
@@ -789,6 +805,51 @@ export default function ListTable<T>({
     return keys
   }
 
+  /** 双击任意单元格：选中单元格文字；数值单元格同时切换为普通可选 */
+  const handleCellDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!selectionSummary) {
+      return
+    }
+    const target = event.target
+    if (!(target instanceof Element)) {
+      return
+    }
+    const cell = target.closest('td')
+    if (!(cell instanceof HTMLTableCellElement)) {
+      return
+    }
+    const row = cell.parentElement
+    if (!(row instanceof HTMLTableRowElement)) {
+      return
+    }
+
+    // 使用自定义选区，避免浏览器默认的单词选择
+    event.preventDefault()
+
+    const cellKey = cell.dataset.listCell
+    if (cellKey) {
+      setSelectedCells((prev) => {
+        if (!prev.has(cellKey)) {
+          return prev
+        }
+        const next = new Set(prev)
+        next.delete(cellKey)
+        return next
+      })
+      setNormalCellKey(cellKey)
+      cell.focus()
+    }
+
+    const selection =
+      typeof window === 'undefined' ? null : window.getSelection()
+    if (selection) {
+      const range = document.createRange()
+      range.selectNodeContents(cell)
+      selection.removeAllRanges()
+      selection.addRange(range)
+    }
+  }
+
   const handleCellMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (!selectionSummary) {
       return
@@ -802,11 +863,17 @@ export default function ListTable<T>({
     if (!(cell instanceof HTMLTableCellElement) || !cell.dataset.listCell) {
       return
     }
+    // 双击切换成普通可选的单元格允许正常选择文字，不进入统计拖动
+    if (cell.dataset.listCell === normalCellKey) {
+      return
+    }
     const position = readCellPosition(cell)
     if (!position) {
       return
     }
 
+    // 在其它可选单元格上开始拖动时，恢复之前的普通可选状态
+    setNormalCellKey(null)
     // 防止拖动时选中文字
     event.preventDefault()
     draggingRef.current = true
@@ -879,7 +946,10 @@ export default function ListTable<T>({
 
   // 点击选中单元格 / 统计条以外的地方时，清空所有选中
   useEffect(() => {
-    if (!selectionSummary || selectedCells.size === 0) {
+    if (
+      !selectionSummary ||
+      (selectedCells.size === 0 && normalCellKey === null)
+    ) {
       return
     }
 
@@ -900,6 +970,7 @@ export default function ListTable<T>({
       if (target.closest('td[data-list-cell]')) {
         return
       }
+      setNormalCellKey(null)
       setSelectedCells(new Set())
     }
 
@@ -907,7 +978,7 @@ export default function ListTable<T>({
     return () => {
       document.removeEventListener('click', handleDocumentClick)
     }
-  }, [selectionSummary, selectedCells.size])
+  }, [selectionSummary, selectedCells.size, normalCellKey])
 
   /** 根据当前选中的单元格统计数值 */
   const cellSummary = useMemo<CellSummary | null>(() => {
@@ -936,6 +1007,7 @@ export default function ListTable<T>({
   }, [selectionSummary, selectedCells, dataSource, columns, rowKey])
 
   const handleClearSummary = () => {
+    setNormalCellKey(null)
     setSelectedCells(new Set())
   }
 
@@ -1149,6 +1221,7 @@ export default function ListTable<T>({
       }`}
       onMouseDown={handleCellMouseDown}
       onMouseOver={handleCellMouseOver}
+      onDoubleClick={handleCellDoubleClick}
     >
       <div className="list-table__scroll" ref={tableRef}>
         <Table

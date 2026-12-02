@@ -36,6 +36,13 @@
   user-select: none;
 }
 
+/* 双击后的单元格恢复普通文本选择，点击其它可选单元格可恢复统计选中 */
+.list-table--selectable td.list-table__cell--normal {
+  cursor: text;
+  user-select: text;
+}
+
+
 td.list-table__cell--selected {
   background-color: color-mix(
     in srgb,

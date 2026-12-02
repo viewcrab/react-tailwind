@@ -52,6 +52,14 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // RAG 页面默认通过 /rag-api 访问 py/app.py，避免本地开发跨域
+    proxy: {
+      '/rag-api': {
+        target: process.env.RAG_API_TARGET ?? 'http://127.0.0.1:5000',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/rag-api/, ''),
+      },
+    },
   },
   test: {
     environment: 'jsdom',

@@ -410,6 +410,58 @@ describe('ListTable 点击选中统计', () => {
     expect(cells[1]).not.toHaveClass('list-table__cell--selected')
   })
 
+  it('双击单元格切换为普通可选状态，点击其它可选单元格恢复', () => {
+    const { container } = render(
+      <ListTable<Row>
+        columns={summaryColumns}
+        dataSource={summaryRows}
+        selectionSummary
+      />,
+    )
+
+    const cells = container.querySelectorAll<HTMLTableCellElement>(
+      'td[data-list-value]',
+    )
+
+    fireEvent.click(cells[0]!)
+    expect(cells[0]).toHaveClass('list-table__cell--selected')
+
+    // 双击后取消选中，变成普通文本可选，并聚焦单元格
+    fireEvent.doubleClick(cells[0]!)
+    expect(cells[0]).not.toHaveClass('list-table__cell--selected')
+    expect(cells[0]).toHaveClass('list-table__cell--normal')
+    expect(cells[0]).toHaveFocus()
+    expect(window.getSelection()?.toString()).toBe('10')
+
+    // 点击该单元格本身保持普通可选，不参与统计
+    fireEvent.click(cells[0]!)
+    expect(cells[0]).toHaveClass('list-table__cell--normal')
+    expect(document.querySelector('.list-table__summary')).toBeNull()
+
+    // 点击其它可选单元格恢复统计选中
+    fireEvent.click(cells[1]!)
+    expect(cells[0]).not.toHaveClass('list-table__cell--normal')
+    expect(cells[1]).toHaveClass('list-table__cell--selected')
+  })
+
+  it('双击文本单元格也能选中文字，且不产生统计选中', () => {
+    const { container } = render(
+      <ListTable<Row>
+        columns={summaryColumns}
+        dataSource={summaryRows}
+        selectionSummary
+      />,
+    )
+
+    const nameCell = screen.getByText('A')
+    fireEvent.doubleClick(nameCell)
+
+    expect(window.getSelection()?.toString()).toBe('A')
+    expect(
+      container.querySelectorAll('.list-table__cell--selected'),
+    ).toHaveLength(0)
+  })
+
   it('未开启 selectionSummary 时不标记数值单元格', () => {
     const { container } = render(
       <ListTable<Row>

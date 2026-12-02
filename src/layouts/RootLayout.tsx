@@ -10,6 +10,7 @@ const navItems = [
   { to: '/antd', label: '组件库', end: false },
   { to: '/layout-demo', label: '布局面板', end: false },
   { to: '/components', label: '组件文档', end: false },
+  { to: '/rag', label: 'RAG知识库', end: false },
   { to: '/about', label: '关于', end: false },
 ]
 
