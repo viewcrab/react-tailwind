@@ -102,6 +102,116 @@
   word-break: break-word;
 }
 
+/* ---------- 页签 ---------- */
+.rag-page__tab,
+.rag-image {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.rag-page__tabs .ant-tabs-nav {
+  margin-bottom: var(--space-1);
+}
+
+/* ---------- 图片上传拆分 ---------- */
+.rag-image__id {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rag-image__id > span {
+  white-space: nowrap;
+}
+
+.rag-image__id .ant-input {
+  flex: 1;
+}
+
+.rag-image__compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.rag-image__thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.rag-image__thumb figcaption {
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+}
+
+.rag-image__placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 150px;
+  height: 100px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-xs);
+}
+
+.rag-image__record {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.rag-image__hash-hit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.rag-image__match {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.rag-image__record .ant-descriptions {
+  flex: 1;
+  min-width: 220px;
+}
+
+.rag-image__recent {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-3);
+}
+
+.rag-image__recent-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rag-image__recent-item:hover {
+  border-color: var(--color-primary);
+}
+
+.rag-image__recent-item .ant-image {
+  width: 100%;
+}
+
 @media (max-width: 900px) {
   .rag-page__grid {
     grid-template-columns: minmax(0, 1fr);

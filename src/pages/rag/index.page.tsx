@@ -10,6 +10,7 @@ import {
   Space,
   Statistic,
   Switch,
+  Tabs,
   Tag,
   Typography,
   Upload,
@@ -17,7 +18,15 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import type { UploadProps } from 'antd'
 
-import { DEFAULT_API_BASE, getHealth, searchChunks, uploadDocument } from './api'
+import ImagePanel from './ImagePanel'
+
+import {
+  DEFAULT_API_BASE,
+  getHealth,
+  searchChunks,
+  toRagErrorMessage,
+  uploadDocument,
+} from './api'
 import type { RagHealth, RagSearchResult, RagUploadResult } from './api'
 import {
   DEFAULT_CHUNK_OVERLAP,
@@ -36,20 +45,6 @@ const SAMPLE_TEXT = `RAG（Retrieval-Augmented Generation，检索增强生成�
 在当前示例中，后端 py/app.py 负责解析 PDF、Word、TXT，把文本按固定 512 个字符切分成多个片段，再用多语言向量模型把片段转成向量写入本地 Milvus Lite。前端只需要上传文件，就能在「切分预览」里看到同一套规则下的片段结果。
 
 语义检索时，前端把问题发给 /search 接口，后端把问题转成向量并在 Milvus 中做相似度搜索，返回最相近的若干片段，包括来源文件名、片段序号和相似度分数。`.repeat(2)
-
-function toErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    if (
-      error.name === 'TypeError' ||
-      error.message === 'Failed to fetch' ||
-      error.message.includes('NetworkError')
-    ) {
-      return '无法连接 RAG 服务：请确认已在 py 目录启动 app.py（默认 127.0.0.1:5000），并检查下方接口地址。'
-    }
-    return error.message
-  }
-  return '请求失败，请稍后重试'
-}
 
 function readInitialBase(): string {
   if (typeof window === 'undefined') {
@@ -101,7 +96,7 @@ export default function RagPage() {
       .catch((error: unknown) => {
         if (!cancelled) {
           setHealth(null)
-          setHealthError(toErrorMessage(error))
+          setHealthError(toRagErrorMessage(error))
         }
       })
       .finally(() => {
@@ -144,7 +139,7 @@ export default function RagPage() {
       )
       setHealthTick((tick) => tick + 1)
     } catch (error) {
-      const text = toErrorMessage(error)
+      const text = toRagErrorMessage(error)
       setUploadError(text)
       message.error(text)
     } finally {
@@ -193,7 +188,7 @@ export default function RagPage() {
       setSearchResult(await searchChunks(apiBase, trimmed, topK))
     } catch (error) {
       setSearchResult(null)
-      setSearchError(toErrorMessage(error))
+      setSearchError(toRagErrorMessage(error))
     } finally {
       setSearching(false)
     }
@@ -209,6 +204,8 @@ export default function RagPage() {
         <p className="section__desc">
           对应 py/app.py：上传 PDF / Word / TXT → 文本清洗 → 固定 512
           字符切分 → 向量化写入本地 Milvus Lite，支持按语义检索片段。
+          图片页签支持上传时输入 id 绑定图片，浏览器端用 WebAssembly 压缩后入库；
+          图片会转成 CLIP 向量写入 Milvus，可按 id 精确查询，也可上传图片或输入文字描述做相似度搜索。
         </p>
       </header>
 
@@ -258,7 +255,15 @@ export default function RagPage() {
         ) : null}
       </Card>
 
-      <div className="rag-page__stats">
+      <Tabs
+        className="rag-page__tabs"
+        items={[
+          {
+            key: 'docs',
+            label: '文档知识库',
+            children: (
+              <div className="rag-page__tab">
+                <div className="rag-page__stats">
         <Card size="small">
           <Statistic
             title="知识库分块"
@@ -491,6 +496,16 @@ export default function RagPage() {
           )}
         />
       </Card>
+              </div>
+            ),
+          },
+          {
+            key: 'images',
+            label: '图片上传拆分',
+            children: <ImagePanel apiBase={apiBase} />,
+          },
+        ]}
+      />
     </div>
   )
 }
